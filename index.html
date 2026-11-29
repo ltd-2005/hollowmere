@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hollowmere Garden</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#16170f">
 <meta name="description" content="A woodland garden you can visit every day of the year.">
 <!-- the hero pictures gate the opening curtain, so start fetching them before anything else -->
 <link rel="preload" as="image" href="assets/bare.webp" type="image/webp" fetchpriority="high" media="(prefers-color-scheme: light)">
@@ -303,6 +308,30 @@ a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 1px
   line-height: .9; text-wrap: balance; max-width: 12ch;
 }
 .hero h1 em { font-style: normal; color: var(--petal); }
+/* "in bloom": sunlit-moss letters that stand up and lean toward the cursor, warming to petal pink as it
+   nears, while flowers open on them where it passes. The i's dot and the full stop are closed buds. */
+.hero h1 { position: relative; }
+.hero h1 .bloom { color: var(--moss); }
+.hero h1.live .ln { overflow: visible; }
+.bloom .ch { position: relative; }
+.hero h1.live .bloom .ch {
+  color: color-mix(in oklch, var(--moss), var(--petal) calc(var(--p, 0) * 100%));
+  translate: 0 var(--lift, 0em); rotate: var(--lean, 0deg); scale: var(--swell, 1);
+}
+.bloom .ch.stop { color: transparent !important; text-shadow: none; }
+.bud { position: absolute; left: var(--bx); bottom: calc(var(--base, .2em) + var(--by)); width: 0; height: 0; pointer-events: none; z-index: 1; }
+.bud .fl { position: absolute; left: 0; top: 0; font-size: var(--bs, 1em); filter: drop-shadow(0 .01em .04em rgba(var(--scrim), .45)); }
+.bud .fl > span { position: absolute; display: block; }
+.bud .pt {
+  left: -.045em; top: -.13em; width: .09em; height: .13em;
+  border-radius: 50% 50% 50% 50% / 64% 64% 36% 36%;
+  background: var(--pc); transform-origin: 50% 100%;
+  transform: rotate(calc(var(--k) * 72deg + var(--tw, 0deg))) scale(var(--s, 0));
+  box-shadow: inset 0 -.02em .03em rgba(120, 40, 60, .18);
+}
+.bud .cn { left: -.04em; top: -.04em; width: .08em; height: .08em; border-radius: 50%; background: var(--cc, #f4d97a); transform: scale(var(--cs, 0)); }
+.bud.dot .cn { background: var(--pc); }
+.loose { position: absolute; left: 0; top: 0; width: .07em; height: .1em; border-radius: 50% 50% 50% 50% / 64% 64% 36% 36%; pointer-events: none; z-index: 2; }
 .hero-bottom {
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 32px;
   padding-block: 0 clamp(24px, 3.4vw, 44px);
@@ -984,7 +1013,7 @@ body.curtain footer { position: sticky; bottom: 0; }
   <div class="hero-veil" id="heroVeil"></div>
   <div aria-hidden="true"></div>
   <div class="hero-top wrap" id="heroTop">
-    <h1 data-chars>Something is <em>always</em> in bloom.</h1>
+    <h1 data-chars>Something is <em>always</em> <span class="bloom">in bloom.</span></h1>
   </div>
   <div></div>
   <div class="hero-bottom wrap" id="heroBottom">
@@ -1356,5 +1385,6 @@ body.curtain footer { position: sticky; bottom: 0; }
 
 <script src="assets/hero.js"></script>
 <script src="assets/site.js"></script>
+<script src="assets/bloom.js"></script>
 </body>
 </html>

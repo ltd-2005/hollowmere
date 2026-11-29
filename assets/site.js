@@ -197,7 +197,7 @@
   const lineEls = $$("[data-lines], [data-chars]");
   $$("[data-words]").forEach(el => splitWords(el, "wd"));
   const fills = $$("[data-fill]").map(el => ({ el, items: splitWords(el, "fw"), scrub: el.dataset.fill === "scrub" }));
-  const splitAll = () => lineEls.forEach(splitLines);
+  const splitAll = () => { lineEls.forEach(splitLines); document.dispatchEvent(new Event("hm:split")); };
   $("#top h1").style.setProperty("--d", "250ms");
 
   /* ---------------- intro: the curtain lifts once the hero pictures are ready ---------------- */
