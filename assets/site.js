@@ -1,5 +1,5 @@
 /* Hollowmere: page behaviour below the hero.
-   Intro, theme, menu, text and photo reveals, the month picker, the grounds map, section-break stems,
+   Intro, theme, menu, text and photo reveals, the month cards, the grounds map, section-break stems,
    the flower marquee, live opening hours, the ticket counter, the member card, the footer curtain,
    and the Daybook scroll engine (smooth wheel, section jumps, scroll spy). No libraries. */
 (() => {
@@ -293,84 +293,272 @@
   const visitStage = $("#visitStage");
   when(visitStage, () => $$("[data-count]", visitStage).forEach(countUp));
 
-  /* ---------------- months ---------------- */
-  // [month, what, where, the photo it needs, stand-in, stand-in tint, file]
+  {
+  /* ---------------- months: a line of arched cards ----------------
+     Twelve cards on a loop. The month in the middle stands forward at full size and the rest step back
+     either side, drifting in from one edge and out at the other. Arrows, the month strip, the arrow keys,
+     a drag or a sideways trackpad swipe all move the line. Under a mouse, the card being pointed at turns
+     toward the pointer and a gloss runs over it; the whole line leans a little with the pointer too. */
+  // [month, what, where, the photo it shows, stand-in, stand-in tint, full name, what you would walk past]
   const MONTHS = [
-    ["JAN", "Witch hazel and hellebores", "East gate", "witch hazel in frost by the east gate", "p-bare.jpg", "saturate(.45) brightness(1.06) hue-rotate(-6deg)"],
-    ["FEB", "Snowdrops and winter aconite", "Moss Hollow", "snowdrops under the oaks in Moss Hollow", "p-twig.jpg", "saturate(.5) brightness(1.08)"],
-    ["MAR", "Daffodils and wood anemone", "Long Meadow", "daffodils along the top of Long Meadow", "p-flowers.jpg", "saturate(.95) brightness(1.02)"],
-    ["APR", "Bluebells and cherry blossom", "Beech wood", "bluebells under the beeches", "p-end.jpg", "hue-rotate(8deg) saturate(.95)"],
-    ["MAY", "Wisteria and alliums", "Walled Garden", "wisteria on the Walled Garden's south wall", "p-fork.jpg", "none"],
-    ["JUN", "Old roses and foxgloves", "Walled Garden", "foxgloves at the edge of the wood", "s-macro.jpg", "saturate(1.05)"],
-    ["JUL", "Lavender and meadow grasses", "Long Meadow", "lavender walk at midday", "s-left.jpg", "saturate(1.1) brightness(1.04) sepia(.1)"],
-    ["AUG", "Hydrangeas and water lilies", "Lily Ponds", "water lilies open on the middle pond", "p-end.jpg", "hue-rotate(-10deg) saturate(1.05) brightness(.98)"],
-    ["SEP", "Asters and sedum", "Walled Garden", "asters with bees, Walled Garden borders", "p-flowers.jpg", "sepia(.25) saturate(1.1)"],
-    ["OCT", "Maple colour and cyclamen", "Fern Gully", "red maples over Fern Gully", "p-fork.jpg", "sepia(.5) hue-rotate(-22deg) saturate(1.35)"],
-    ["NOV", "Mosses and holly berries", "North wall", "moss on the north wall after rain", "p-night.jpg", "brightness(1.12) saturate(.9)"],
-    ["DEC", "Frosted seedheads and winter box", "Long Meadow", "frosted seedheads at sunrise", "p-bare.jpg", "saturate(.25) brightness(1.12) hue-rotate(12deg)"],
+    ["JAN", "Witch hazel and hellebores", "East gate", "witch hazel in frost by the east gate", "p-bare.jpg", "saturate(.45) brightness(1.06) hue-rotate(-6deg)", "January", "The witch hazel's ribbon flowers smell of oranges in the cold, and hellebores nod under the yew hedge beside them."],
+    ["FEB", "Snowdrops and winter aconite", "Moss Hollow", "snowdrops under the oaks in Moss Hollow", "p-twig.jpg", "saturate(.5) brightness(1.08)", "February", "Snowdrops cover the ground under the old oaks, with aconite in yellow drifts between the roots."],
+    ["MAR", "Daffodils and wood anemone", "Long Meadow", "daffodils along the top of Long Meadow", "p-flowers.jpg", "saturate(.95) brightness(1.02)", "March", "Daffodils run the length of the meadow's top edge, and wood anemones open wherever the sun gets in."],
+    ["APR", "Bluebells and cherry blossom", "Beech wood", "bluebells under the beeches", "p-end.jpg", "hue-rotate(8deg) saturate(.95)", "April", "For three weeks the floor of the beech wood is blue, and the cherry by the bridge drops its petals on the path."],
+    ["MAY", "Wisteria and alliums", "Walled Garden", "wisteria on the Walled Garden's south wall", "p-fork.jpg", "none", "May", "Wisteria hangs the length of the south wall, and alliums stand up through the borders like drumsticks."],
+    ["JUN", "Old roses and foxgloves", "Walled Garden", "foxgloves at the edge of the wood", "s-macro.jpg", "saturate(1.05)", "June", "Old roses climb the brick, foxgloves seed themselves along the wood's edge, and it stays light until ten."],
+    ["JUL", "Lavender and meadow grasses", "Long Meadow", "lavender walk at midday", "s-left.jpg", "saturate(1.1) brightness(1.04) sepia(.1)", "July", "The lavender walk hums with bees at midday, and the meadow grasses stand waist high and turn gold."],
+    ["AUG", "Hydrangeas and water lilies", "Lily Ponds", "water lilies open on the middle pond", "p-end.jpg", "hue-rotate(-10deg) saturate(1.05) brightness(.98)", "August", "Water lilies open on the middle pond every morning, and hydrangeas keep the shady banks blue."],
+    ["SEP", "Asters and sedum", "Walled Garden", "asters with bees, Walled Garden borders", "p-flowers.jpg", "sepia(.25) saturate(1.1)", "September", "Asters and sedum take over the borders, and the bees work them on every warm afternoon."],
+    ["OCT", "Maple colour and cyclamen", "Fern Gully", "red maples over Fern Gully", "p-fork.jpg", "sepia(.5) hue-rotate(-22deg) saturate(1.35)", "October", "The maples over the gully turn scarlet, and pink cyclamen come up under them through the fallen leaves."],
+    ["NOV", "Mosses and holly berries", "North wall", "moss on the north wall after rain", "p-night.jpg", "brightness(1.12) saturate(.9)", "November", "After rain the north wall turns bright green with moss, and the holly in the hedge is heavy with berries."],
+    ["DEC", "Frosted seedheads and winter box", "Long Meadow", "frosted seedheads at sunrise", "p-bare.jpg", "saturate(.25) brightness(1.12) hue-rotate(12deg)", "December", "Frost picks out every seedhead left standing in the meadow, and winter box scents the path to the gate."],
   ].map((m, i) => [...m, `month-${String(i + 1).padStart(2, "0")}`]);
-  const monthsEl = $("#months");
-  const layers = $("#seasonLayers"), seasonFrame = $("#seasonFrame"), seasonCap = $("#seasonCap"), seasonChip = $("#seasonChip span");
+  const N = MONTHS.length;
+  const mcEl = $("#mc"), stage = $("#mcStage"), track = $("#mcTrack"), detail = $("#mcDetail"), indexEl = $("#mcIndex");
   const now = new Date().getMonth();
-  const arrow = `<svg class="arr" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 8h11M9 3.5 13.5 8 9 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  MONTHS.forEach(([m, what, where], i) => {
+  const wrapN = k => ((k % N) + N) % N;
+  const pad2 = k => String(k + 1).padStart(2, "0");
+
+  const cards = MONTHS.map(([m, what, where, need, stand, tone, full], i) => {
     const li = document.createElement("li");
-    li.innerHTML = `<button type="button" aria-pressed="${i === now}"><span class="data">${m}</span><span class="what">${what}</span><span class="where">${where}</span>${arrow}</button>`;
-    monthsEl.appendChild(li);
+    li.className = "mc-card";
+    li.setAttribute("role", "group");
+    li.setAttribute("aria-roledescription", "slide");
+    li.setAttribute("aria-label", `${full}, ${i + 1} of ${N}`);
+    li.innerHTML = `<span class="mc-ring" aria-hidden="true"></span><div class="mc-tilt"><div class="mc-face"><span class="mc-glare" aria-hidden="true"></span></div><p class="mc-tag" aria-hidden="true"><b>${full}</b><span>${pad2(i)}</span></p></div>`;
+    track.appendChild(li);
+    // hover state, eased every frame: tilt (rx, ry), lift, gloss strength and where the pointer sits on the card
+    return { li, tilt: $(".mc-tilt", li), face: $(".mc-face", li), loaded: false,
+      rx: 0, ry: 0, lift: 0, g: 0, gx: 50, gy: 30, to: { rx: 0, ry: 0, lift: 0, g: 0, gx: 50, gy: 30 } };
   });
-  [...monthsEl.children].forEach((c, i) => { c.style.transitionDelay = Math.min(i * 50, 600) + "ms"; });
-  const monthBtns = $$("button", monthsEl);
-  let month = -1;
-  function pickMonth(i, instant) {
-    if (i === month) return;
-    month = i;
-    const [m, what, where, need, stand, tone, file] = MONTHS[i];
-    monthBtns.forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
+  MONTHS.forEach(([m], i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<button type="button" aria-label="${MONTHS[i][6]}"><span class="f">${m}</span><span class="s" aria-hidden="true">${m[0]}</span></button>`;
+    indexEl.appendChild(li);
+  });
+  const indexBtns = $$("button", indexEl);
+
+  // photos go in only for the cards about to be seen, once the line is near the screen
+  let near = false;
+  const saveData = (() => { const c = navigator.connection || {}; return !!c.saveData || /2g/.test(c.effectiveType || ""); })();
+  function load(c, i) {
+    if (c.loaded) return;
+    c.loaded = true;
+    const [, , , need, stand, tone, , , file] = MONTHS[i];
     const real = photoUrl(file);
-    const layer = document.createElement("div");
-    layer.className = "layer" + (instant || reduce ? "" : " enter");
     const alt = (real ? "" : "Photo to come: ") + need.charAt(0).toUpperCase() + need.slice(1);
-    if (real) layer.innerHTML = picture(real, instant ? 'loading="lazy"' : "");
-    else layer.innerHTML = `<img class="stand" src="assets/stand/${stand}" style="--tone:${tone}">`;
-    const img = $("img", layer); img.alt = alt;
-    const show = () => {
-      if (month !== i) return; // a later month was picked while this one was loading
-      layers.appendChild(layer);
-      const old = [...layers.children].slice(0, -1);
-      if (instant || reduce) old.forEach(o => o.remove());
-      else setTimeout(() => old.forEach(o => o.remove()), 1050);
-    };
-    // wipe the new month in only once its picture is ready, so the arch never opens onto an empty frame
-    if (instant) show();
-    else Promise.race([img.decode().catch(() => {}), new Promise(r => setTimeout(r, 900))]).then(show);
-    seasonFrame.classList.toggle("has-photo", !!real);
-    seasonChip.textContent = `Stand-in photo · ${file} · ${need}`;
-    // caption slides in with the new picture
-    seasonCap.classList.add("swap");
-    $("#seasonM").textContent = m; $("#seasonWhat").textContent = what; $("#seasonWhere").textContent = where;
-    void seasonCap.offsetWidth;
-    requestAnimationFrame(() => seasonCap.classList.remove("swap"));
+    c.face.insertAdjacentHTML("afterbegin", real ? picture(real, 'draggable="false"') : `<img class="stand" src="assets/stand/${stand}" style="--tone:${tone}" draggable="false">`);
+    const img = $("img", c.face);
+    img.alt = alt;
+    const ok = () => img.classList.add("ok");
+    if (img.complete && img.naturalWidth) ok(); else { img.addEventListener("load", ok, { once: true }); img.addEventListener("error", ok, { once: true }); }
   }
-  monthsEl.addEventListener("click", e => { const b = e.target.closest("button"); if (b) pickMonth(monthBtns.indexOf(b)); });
-  if (fine) {
-    let hoverT = 0;
-    monthsEl.addEventListener("pointerover", e => {
-      const b = e.target.closest("button"); if (!b) return;
-      clearTimeout(hoverT); hoverT = setTimeout(() => pickMonth(monthBtns.indexOf(b)), 110);
+
+  // layout: measured from the card's CSS width so the line keeps its proportions at every screen size
+  let cw = 300, step1 = 300, stepN = 240;
+  const SIDE = 0.74; // a neighbour's size next to the middle card
+  function measure() {
+    cw = cards[0].li.offsetWidth || cw;
+    const gap = cw * 0.09;
+    step1 = cw * (0.5 + SIDE / 2) + gap;  // middle card to its neighbour
+    stepN = cw * SIDE * 0.92 + gap;       // between cards further out
+  }
+  const xAt = a => (a <= 1 ? a * step1 : step1 + (a - 1) * stepN);
+
+  let pos = now, target = now, shown = -1;
+  let lean = { x: 0, y: 0, tx: 0, ty: 0 };
+  let raf = 0, last = 0;
+
+  function render() {
+    track.style.transform = lean.x || lean.y ? `rotateY(${lean.x * 5}deg) rotateX(${-lean.y * 3}deg)` : "";
+    cards.forEach((c, i) => {
+      const d = wrapN(i - pos + N / 2) - N / 2; // -6 … 6, the shortest way round the loop
+      const a = Math.abs(d), sg = Math.sign(d), near1 = Math.min(a, 1);
+      const far = a > 4.2;
+      c.li.classList.toggle("far", far);
+      if (far) return;
+      if (near && (a < 3.5 || !saveData && a < 4.2)) load(c, i);
+      const s = a <= 1 ? 1 - (1 - SIDE) * a : Math.max(0.5, SIDE - 0.06 * (a - 1));
+      const x = sg * xAt(a), z = -a * 70 - near1 * 40, ry = -sg * near1 * 14 - sg * Math.max(0, a - 1) * 4;
+      c.li.style.transform = `translate3d(${x.toFixed(2)}px, 0, ${z.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) scale(${s.toFixed(4)})`;
+      c.li.style.zIndex = String(100 - Math.round(a * 10));
+      c.li.style.setProperty("--dim", (near1 * 0.32 + Math.max(0, a - 1) * 0.12).toFixed(3));
+      c.li.style.setProperty("--ring", (1 - near1).toFixed(3));
+      // the hovered card turns toward the pointer; its photo slides the other way, which reads as depth
+      if (c.g > 0.001 || c.lift > 0.01 || Math.abs(c.rx) > 0.01 || Math.abs(c.ry) > 0.01) {
+        c.tilt.style.transform = `translateZ(${c.lift.toFixed(1)}px) rotateX(${c.rx.toFixed(2)}deg) rotateY(${c.ry.toFixed(2)}deg)`;
+        c.li.style.setProperty("--g", c.g.toFixed(3));
+        c.li.style.setProperty("--gx", c.gx.toFixed(1) + "%");
+        c.li.style.setProperty("--gy", c.gy.toFixed(1) + "%");
+        c.li.style.setProperty("--sx", (100 - c.gx).toFixed(1) + "%");
+        c.li.style.setProperty("--sy", (100 - c.gy).toFixed(1) + "%");
+        c.face.style.setProperty("--px", (-c.ry * 0.9).toFixed(2) + "px");
+        c.face.style.setProperty("--py", (c.rx * 0.9).toFixed(2) + "px");
+      } else if (c.tilt.style.transform) {
+        c.tilt.style.transform = ""; c.li.style.setProperty("--g", "0");
+        c.face.style.setProperty("--px", "0px"); c.face.style.setProperty("--py", "0px");
+      }
     });
+    const cur = wrapN(Math.round(pos));
+    if (cur !== shown) showDetail(cur);
   }
-  pickMonth(now, true);
-  // fetch the months either side of today's once the picker is near the screen, and the rest when a pointer
-  // moves onto the list, so picking one feels instant without spending data on months nobody looks at
-  const net = navigator.connection || {};
-  if (!net.saveData && !/2g/.test(net.effectiveType || "")) {
-    const warmMonth = k => warm(photoUrl(MONTHS[(k + 12) % 12][6]));
-    new IntersectionObserver(([e], obs) => {
-      if (!e.isIntersecting) return;
-      obs.disconnect();
-      setTimeout(() => { warmMonth(now + 1); warmMonth(now - 1); }, 800);
-    }, { rootMargin: "200px 0px" }).observe(seasonFrame);
-    if (fine) monthsEl.addEventListener("pointerenter", () => MONTHS.forEach((_, k) => warmMonth(now + k)), { once: true });
+
+  // one loop that runs only while something is still settling
+  function frame(t) {
+    raf = 0;
+    const dt = Math.min(0.05, Math.max(0.001, (t - last) / 1000)); last = t;
+    let busy = false;
+    const k = 1 - Math.exp(-dt * 7.5);
+    if (!dragging && !wheeling) {
+      pos += (target - pos) * k;
+      if (Math.abs(target - pos) < 0.0015) pos = target; else busy = true;
+    }
+    const kh = 1 - Math.exp(-dt * 10);
+    lean.x += (lean.tx - lean.x) * kh; lean.y += (lean.ty - lean.y) * kh;
+    if (Math.abs(lean.tx - lean.x) > 0.001 || Math.abs(lean.ty - lean.y) > 0.001) busy = true;
+    else { lean.x = lean.tx; lean.y = lean.ty; }
+    cards.forEach(c => {
+      for (const key of ["rx", "ry", "lift", "g", "gx", "gy"]) {
+        const diff = c.to[key] - c[key];
+        if (Math.abs(diff) > 0.005) { c[key] += diff * kh; busy = true; } else c[key] = c.to[key];
+      }
+    });
+    render();
+    if (busy || dragging) kick();
+  }
+  const kick = () => { if (!raf) { last = last && performance.now() - last < 100 ? last : performance.now() - 16; raf = requestAnimationFrame(frame); } };
+
+  function go(k) { // k: absolute step target on the loop
+    target = Math.round(k);
+    if (reduce) pos = target;
+    kick();
+  }
+  function goMonth(i) { // shortest way round to month i
+    const cur = Math.round(target);
+    let d = wrapN(i - cur);
+    if (d > N / 2) d -= N;
+    go(cur + d);
+  }
+
+  // the details under the line: slide and fade in, then a highlight runs through the name letter by letter
+  const mcNum = $("#mcNum"), mcMonth = $("#mcMonth"), mcNow = $("#mcNow"), mcWhat = $("#mcWhat"), mcWhere = $("#mcWhere"), mcLine = $("#mcLine");
+  function showDetail(i) {
+    shown = i;
+    const [m, what, where, , , , full, line] = MONTHS[i];
+    mcNum.textContent = `${pad2(i)} / ${N}`;
+    mcMonth.textContent = full.toUpperCase();
+    mcNow.hidden = i !== now;
+    mcWhat.setAttribute("aria-label", what);
+    mcWhat.innerHTML = [...what].map((ch, c) => ch === " " ? " " : `<span class="lt" aria-hidden="true" style="--c:${c}">${ch}</span>`).join("");
+    mcWhere.textContent = where;
+    mcLine.textContent = line;
+    detail.classList.remove("play");
+    void detail.offsetWidth;
+    detail.classList.add("play");
+    cards.forEach((c, j) => { c.li.classList.toggle("on", j === i); c.li.setAttribute("aria-hidden", String(j !== i)); });
+    indexBtns.forEach((b, j) => b.setAttribute("aria-current", String(j === i)));
+  }
+
+  $("#mcPrev").addEventListener("click", () => go(Math.round(target) - 1));
+  $("#mcNext").addEventListener("click", () => go(Math.round(target) + 1));
+  indexEl.addEventListener("click", e => { const b = e.target.closest("button"); if (b) goMonth(indexBtns.indexOf(b)); });
+  stage.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") { e.preventDefault(); go(Math.round(target) - 1); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); go(Math.round(target) + 1); }
+    else if (e.key === "Home") { e.preventDefault(); goMonth(0); }
+    else if (e.key === "End") { e.preventDefault(); goMonth(N - 1); }
+  });
+
+  // drag or swipe the line; a quick flick carries on a card or two
+  let dragging = false, downX = 0, downY = 0, downPos = 0, pid = null, moved = false, vx = 0, lastX = 0, lastT = 0;
+  stage.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    pid = e.pointerId; downX = lastX = e.clientX; downY = e.clientY; downPos = pos; lastT = performance.now(); vx = 0; moved = false;
+  });
+  stage.addEventListener("pointermove", e => {
+    if (e.pointerId === pid) {
+      const dx = e.clientX - downX;
+      if (!dragging && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(e.clientY - downY)) {
+        dragging = moved = true; stage.setPointerCapture(pid); stage.classList.add("grabbing");
+        cards.forEach(c => Object.assign(c.to, { rx: 0, ry: 0, lift: 0, g: 0 }));
+      }
+      if (dragging) {
+        const t = performance.now();
+        vx = vx * 0.6 + ((e.clientX - lastX) / Math.max(1, t - lastT)) * 0.4;
+        lastX = e.clientX; lastT = t;
+        pos = downPos - dx / step1;
+        target = pos;
+        if (reduce) render(); else kick();
+      }
+    }
+    hover(e);
+  });
+  const release = e => {
+    if (e.pointerId !== pid) return;
+    pid = null;
+    if (!dragging) return;
+    dragging = false; stage.classList.remove("grabbing");
+    // a flick that was still moving when the finger lifted carries on, up to two cards
+    const fling = performance.now() - lastT < 90 ? clamp(-vx * 240 / step1, -2, 2) : 0;
+    go(Math.round(pos + fling));
+  };
+  stage.addEventListener("pointerup", release);
+  stage.addEventListener("pointercancel", release);
+  // a click on a card further out brings it to the middle; a click that ended a drag does nothing
+  stage.addEventListener("click", e => {
+    if (moved) { moved = false; e.preventDefault(); e.stopPropagation(); return; }
+    const li = e.target.closest(".mc-card");
+    if (li) goMonth(cards.findIndex(c => c.li === li));
+  }, true);
+  // sideways trackpad swipes move the line too, and settle on the nearest month once the swipe stops
+  let wheeling = false, wheelT = 0;
+  stage.addEventListener("wheel", e => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || e.ctrlKey) return;
+    e.preventDefault();
+    wheeling = true;
+    pos += e.deltaX / step1 * 0.9; target = pos;
+    clearTimeout(wheelT);
+    wheelT = setTimeout(() => { wheeling = false; go(Math.round(pos)); }, 140);
+    if (reduce) render(); else kick();
+  }, { passive: false });
+
+  // pointer over the line: the line leans with it, and the card under it turns to face it with a gloss
+  let hovered = null;
+  function hover(e) {
+    if (!fine || reduce || e.pointerType !== "mouse") return;
+    const r = stage.getBoundingClientRect();
+    lean.tx = dragging ? 0 : ((e.clientX - r.left) / r.width - 0.5) * 2;
+    lean.ty = dragging ? 0 : ((e.clientY - r.top) / r.height - 0.5) * 2;
+    const li = dragging ? null : e.target.closest?.(".mc-card");
+    const c = li ? cards.find(k => k.li === li) : null;
+    if (hovered && hovered !== c) Object.assign(hovered.to, { rx: 0, ry: 0, lift: 0, g: 0 });
+    hovered = c;
+    if (c) {
+      const fr = c.face.getBoundingClientRect();
+      const u = clamp((e.clientX - fr.left) / fr.width), v = clamp((e.clientY - fr.top) / fr.height);
+      Object.assign(c.to, { ry: (u - 0.5) * 34, rx: (0.5 - v) * 28, lift: 34, g: 1, gx: u * 100, gy: v * 100 });
+    }
+    kick();
+  }
+  stage.addEventListener("pointerleave", e => {
+    if (dragging) return;
+    lean.tx = lean.ty = 0;
+    if (hovered) Object.assign(hovered.to, { rx: 0, ry: 0, lift: 0, g: 0 });
+    hovered = null;
+    kick();
+  });
+
+  measure();
+  new ResizeObserver(() => { measure(); render(); }).observe(stage);
+  render();
+  // the photos start loading as the line nears the screen, and the cards glide in from the right as it arrives
+  new IntersectionObserver(([e], obs) => {
+    if (!e.isIntersecting) return;
+    obs.disconnect();
+    near = true; render();
+  }, { rootMargin: "600px 0px" }).observe(stage);
+  if (!reduce) when(mcEl, () => { pos = target - 2.6; render(); kick(); });
   }
 
   /* ---------------- grounds map ---------------- */
