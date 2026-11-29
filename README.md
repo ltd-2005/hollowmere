@@ -7,7 +7,7 @@ Promo site for a woodland garden that is open all year. It is one page with no b
 - **Intro:** a dark curtain with the wordmark lifts away, on a curve, once the hero pictures have loaded (shorter on repeat visits in the same session).
 - **Hero:** the background is a bare branch. When the cursor moves near it, moss creeps along the bark and wildflowers open around the cursor, then fade back to bare wood behind it. Light mode uses the day pictures and dark mode uses the night ones. The headline stands up letter by letter. As you scroll, a pale reading sheet with rounded corners slides over the hero while it sinks and darkens.
 - **Opening statement:** a large paragraph whose words light up as you scroll, with small photo pills set into the line.
-- **Seasons:** twelve months in a list beside an arched photo. Picking a month wipes the new photo up from the bottom of the arch.
+- **Seasons:** twelve arched month cards in a looping line. The month in the middle stands forward at full size and the rest step back either side, drifting in from one edge and out at the other. Arrow buttons, a strip of month names, the arrow keys, dragging, swiping or a sideways trackpad swipe move the line, and clicking a card brings it to the middle. Under a mouse the whole line leans with the pointer and the card being pointed at turns toward it with a gloss across the photo. The month's name, place and a short note sit under the line; each new month slides and fades in, then a highlight runs through its name letter by letter. With reduced motion the line jumps straight to the month and nothing tilts.
 - **The grounds:** a drawn map of the six areas that sketches itself in. Picking an area in the list lights it up and walks a dot along the path from the gate.
 - **Interlude:** a photo that opens from a small arched window to the full screen, with the quote lighting up word by word.
 - **In flower this week:** a big moving line of plant names that speeds up and leans with your scroll.
@@ -23,13 +23,13 @@ All names, prices and copy are placeholders.
 
 ## Photos
 
-The section photos live in `assets/photos/` as AVIF with a WebP fallback (slots, sizes and how to rebuild them are in `assets/photos/README.md`). Photos below the first screen load only as you scroll near them. In Seasons, the months either side of today's are fetched once the list is on screen, and the rest when a pointer moves onto the list. The illustrated map has its area names and walking routes laid over it in the browser. The small photo pills in the opening statement and the flower line come from `assets/pills/`. If a photo is ever missing from the `PHOTOS` list in `assets/site.js`, its slot falls back to a stand-in cut from the hero photography (`assets/stand/`).
+The section photos live in `assets/photos/` as AVIF with a WebP fallback (slots, sizes and how to rebuild them are in `assets/photos/README.md`). Photos below the first screen load only as you scroll near them. In Seasons, only the cards about to come into view load their photos, starting once the line is near the screen. The illustrated map has its area names and walking routes laid over it in the browser. The small photo pills in the opening statement and the flower line come from `assets/pills/`. If a photo is ever missing from the `PHOTOS` list in `assets/site.js`, its slot falls back to a stand-in cut from the hero photography (`assets/stand/`).
 
 ## Files
 
 - `index.html`: the markup and CSS.
 - `assets/hero.js`: the WebGL2 moss reveal, with a 2D canvas fallback.
-- `assets/site.js`: the intro, theme toggle, menu, text and photo reveals, month picker, map, stems, marquee, opening hours, ticket counter, member card, footer and the scroll engine. The `PHOTOS` list at the top says which real photos are in place.
+- `assets/site.js`: the intro, theme toggle, menu, text and photo reveals, month cards, map, stems, marquee, opening hours, ticket counter, member card, footer and the scroll engine. The `PHOTOS` list at the top says which real photos are in place.
 - `assets/stand/`: stand-in pictures cut from the hero photography.
 - `assets/photos/`: the section photos.
 - `assets/pills/`: small crops of those photos for the opening statement and the flower line.
