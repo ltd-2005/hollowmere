@@ -11,7 +11,7 @@
 
   const IW = 2752, IH = 1340;             // source picture size (full resolution of the originals)
   const GW = 440, GH = 214;               // growth field, laid over the picture (about 6px of picture per cell)
-  const grow = new Float32Array(GW * GH); // uploaded as a half-float texture, so the moss front never bands
+  const grow = new Float32Array(GW * GH); // uploaded as full floats and read exactly, so the moss front never bands or steps
 
   // where the branch runs in the picture (image uv, 0..1), used by the touch-screen wanderer
   const branchV = u => 0.655 - 0.035 * u;
@@ -121,25 +121,43 @@
   in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
   const FS = `#version 300 es
   precision highp float;
+  precision highp int;
+  // without this, phones may read the textures (and the growth field) at low precision and step the front
+  precision highp sampler2D;
   uniform sampler2D uBare, uMoss, uMask, uGrow;
   uniform vec2 uRes, uOff, uSize; uniform float uTime;
   out vec4 o;
-  float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-    return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+  // Integer hash of a lattice point (pcg2d). It must be exact: the old float hash (fract of p*123.34)
+  // jumped to a new value on a one-bit rounding change, and GPU compilers round "i+1" differently from
+  // the next cell's own "i", so the noise broke along every lattice line and the moss front showed
+  // straight vertical and horizontal cuts. Integers give every cell and its neighbours the same corners.
+  float hash(ivec2 i){
+    uvec2 v = uvec2(i) * 1664525u + 1013904223u;
+    v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u;
+    v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u;
+    return float((v.x ^ v.y) >> 8u) * (1. / 16777216.);
+  }
+  float noise(vec2 p){ vec2 fl = floor(p), f = p - fl; ivec2 i = ivec2(fl); f = f*f*(3.-2.*f);
+    return mix(mix(hash(i), hash(i + ivec2(1, 0)), f.x), mix(hash(i + ivec2(0, 1)), hash(i + ivec2(1, 1)), f.x), f.y); }
   float fbm(vec2 p){ float s = 0., a = .5; for (int k = 0; k < 4; k++){ s += a * noise(p); p *= 2.03; a *= .5; } return s / .9375; }
-  // smooth (cubic B-spline) read of the growth field from four bilinear taps, so the coarse
-  // field never shows its grid as diamonds or steps along the moss front
+  // smooth (cubic B-spline) read of the growth field, so the coarse field never shows its grid as
+  // diamonds or steps along the moss front. The 16 cells are fetched exactly and weighted here:
+  // the usual 4-tap shortcut leans on the GPU's bilinear filter, whose weights are only 8-bit on most
+  // hardware, and that leaves faint lines along the field's columns and rows.
+  float cell(ivec2 c, ivec2 ts){ return texelFetch(uGrow, clamp(c, ivec2(0), ts - 1), 0).r; }
+  float row4(ivec2 c, ivec2 ts, vec4 w){
+    return w.x * cell(c + ivec2(-1, 0), ts) + w.y * cell(c, ts) + w.z * cell(c + ivec2(1, 0), ts) + w.w * cell(c + ivec2(2, 0), ts);
+  }
   float growAt(vec2 uv){
-    vec2 ts = vec2(textureSize(uGrow, 0));
-    vec2 st = uv * ts - .5, i = floor(st), f = st - i;
+    ivec2 ts = textureSize(uGrow, 0);
+    vec2 st = uv * vec2(ts) - .5, fl = floor(st), f = st - fl;
+    ivec2 i = ivec2(fl);
     vec2 f2 = f*f, f3 = f2*f;
     vec2 w0 = (1. - 3.*f + 3.*f2 - f3) / 6., w1 = (4. - 6.*f2 + 3.*f3) / 6.;
     vec2 w2 = (1. + 3.*f + 3.*f2 - 3.*f3) / 6., w3 = f3 / 6.;
-    vec2 s0 = w0 + w1, s1 = w2 + w3;
-    vec2 o0 = (i - .5 + w1 / s0) / ts, o1 = (i + 1.5 + w3 / s1) / ts;
-    return mix(mix(texture(uGrow, vec2(o1.x, o1.y)).r, texture(uGrow, vec2(o0.x, o1.y)).r, s0.x),
-               mix(texture(uGrow, vec2(o1.x, o0.y)).r, texture(uGrow, vec2(o0.x, o0.y)).r, s0.x), s0.y);
+    vec4 wx = vec4(w0.x, w1.x, w2.x, w3.x);
+    return w0.y * row4(i + ivec2(0, -1), ts, wx) + w1.y * row4(i, ts, wx)
+         + w2.y * row4(i + ivec2(0, 1), ts, wx) + w3.y * row4(i + ivec2(0, 2), ts, wx);
   }
   void main(){
     vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
@@ -186,16 +204,18 @@
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const tex = (unit, img, mip) => {
+    const tex = (unit, img, mip, nearest) => {
       const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, nearest ? gl.NEAREST : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, nearest ? gl.NEAREST : mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
       if (img) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); if (mip) gl.generateMipmap(gl.TEXTURE_2D); }
       return t;
     };
     texSet = [tex(0, bareI, true), tex(1, mossI, true), tex(2, maskI, false)];
-    texGrow = tex(3, null, false);
+    // the growth field: full floats, fetched cell by cell (32-bit float textures can't be filtered, and needn't be)
+    texGrow = tex(3, null, false, true);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, GW, GH);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     ["uBare","uMoss","uMask","uGrow","uRes","uOff","uSize","uTime"].forEach(n => uni[n] = gl.getUniformLocation(prog, n));
     gl.uniform1i(uni.uBare, 0); gl.uniform1i(uni.uMoss, 1); gl.uniform1i(uni.uMask, 2); gl.uniform1i(uni.uGrow, 3);
@@ -203,7 +223,7 @@
   }
   function drawGL(now) {
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texGrow);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, GW, GH, 0, gl.RED, gl.FLOAT, grow);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GW, GH, gl.RED, gl.FLOAT, grow);
     gl.uniform2f(uni.uRes, W, H); gl.uniform2f(uni.uOff, cover.ox, cover.oy); gl.uniform2f(uni.uSize, cover.dw, cover.dh);
     gl.uniform1f(uni.uTime, now / 1000);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
