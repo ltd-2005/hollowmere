@@ -33,8 +33,59 @@
     t.onload = () => res(t.width > 0); t.onerror = () => res(false);
     t.src = "data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAIQAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAAAQAAAAEAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAKW1kYXQSAAoIGAAGiAhoNCAyExlHh4Yhh5555oAAAJBAyRxhQr4=";
   });
-  const warmed = new Set();
-  const warm = base => { if (!base || warmed.has(base)) return; warmed.add(base); avifTest.then(a => { new Image().src = base + (a ? ".avif" : ".webp"); }); };
+  const warmed = new Map();
+  const warm = base => {
+    if (!warmed.has(base)) warmed.set(base, avifTest.then(a => new Promise(res => {
+      const i = new Image(); i.onload = i.onerror = res; i.src = base + (a ? ".avif" : ".webp");
+    })));
+    return warmed.get(base);
+  };
+
+  /* ---------------- loading ahead ----------------
+     Photos should already be in place when the page reaches them, even on a fast scroll or a jump from the nav.
+     Native lazy loading waits until a picture is nearly on screen (Safari and Firefox wait longest), so once the
+     hero pictures are in (they come first, they lift the curtain), two things take over:
+     - anything within two screens of the viewport loads straight away, and keeps doing so as the page scrolls;
+     - once the page has finished loading, every other photo follows while the browser is idle, nearest first,
+       three at a time, including the month cards that are not in the line yet.
+     Each photo is decoded as it arrives, so it paints at once instead of popping in.
+     On Save-Data or a 2G connection only the near-screen part runs. */
+  let heroGo;
+  const heroReady = new Promise(res => { heroGo = res; });
+  const slowNet = (() => { const c = navigator.connection || {}; return !!c.saveData || /2g/.test(c.effectiveType || ""); })();
+  const aheadJobs = []; // { el, run, later }: el places the job on the page (later pushes it back by that many
+                        // screens), run() loads it and resolves when it is done
+  const settle = img => new Promise(res => {
+    const done = () => { if (img.naturalWidth && img.decode) img.decode().then(res, res); else res(); };
+    if (img.complete) done();
+    else { img.addEventListener("load", done, { once: true }); img.addEventListener("error", res, { once: true }); }
+  });
+  const fetchNow = img => {
+    if (!img._ahead) { img.loading = "eager"; img._ahead = settle(img); }
+    return img._ahead;
+  };
+  function startAhead() {
+    const lazy = $$("img[loading='lazy']");
+    const nearIO = new IntersectionObserver(es => es.forEach(e => {
+      if (e.isIntersecting) { nearIO.unobserve(e.target); fetchNow(e.target); }
+    }), { rootMargin: "200% 0px" });
+    lazy.forEach(img => nearIO.observe(img));
+    if (slowNet) return;
+    lazy.forEach(img => aheadJobs.push({ el: img, run: () => fetchNow(img) }));
+    // the hero keeps the main thread busy every frame, so idle time is only waited for once, to start;
+    // after that the network sets the pace and each finished photo starts the next one
+    const idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 400 }) : f => setTimeout(f, 50);
+    const go = () => {
+      const mid = innerHeight / 2;
+      const queue = aheadJobs
+        .map(j => { const r = j.el.getBoundingClientRect(); return { run: j.run, d: Math.abs(r.top + r.height / 2 - mid) + (j.later || 0) * innerHeight }; })
+        .sort((a, b) => a.d - b.d);
+      const next = () => { const j = queue.shift(); if (j) j.run().then(next, next); };
+      for (let k = 0; k < 3; k++) next();
+    };
+    if (document.readyState === "complete") idle(go); else addEventListener("load", () => idle(go), { once: true });
+  }
+  heroReady.then(startAhead);
   $$("img[data-photo]").forEach(img => {
     if (!photoUrl(img.dataset.photo)) return;
     img.classList.remove("stand");
@@ -224,9 +275,9 @@
   }
   const tryLift = () => { setLoad(0.25 + (fontsOk ? 0.35 : 0) + (picsOk ? 0.4 : 0)); if (fontsOk && picsOk) lift(); };
   const garden = $("#garden");
-  if (garden.classList.contains("ready")) picsOk = true;
-  else new MutationObserver(() => { if (garden.classList.contains("ready")) { picsOk = true; tryLift(); } }).observe(garden, { attributes: true, attributeFilter: ["class"] });
-  setTimeout(() => { picsOk = true; tryLift(); }, 2600); // never hold the page for slow pictures
+  if (garden.classList.contains("ready")) { picsOk = true; heroGo(); }
+  else new MutationObserver(() => { if (garden.classList.contains("ready")) { picsOk = true; heroGo(); tryLift(); } }).observe(garden, { attributes: true, attributeFilter: ["class"] });
+  setTimeout(() => { picsOk = true; heroGo(); tryLift(); }, 2600); // never hold the page for slow pictures
   (document.fonts?.ready || Promise.resolve()).then(() => {
     splitAll(); root.classList.add("ready");
     fontsOk = true;
@@ -552,12 +603,21 @@
   measure();
   new ResizeObserver(() => { measure(); render(); }).observe(stage);
   render();
-  // the photos start loading as the line nears the screen, and the cards glide in from the right as it arrives
-  new IntersectionObserver(([e], obs) => {
+  // once the hero is in, the cards in view get their photos as soon as the line is within two screens,
+  // and the cards glide in from the right as it arrives
+  const nearIO = new IntersectionObserver(([e], obs) => {
     if (!e.isIntersecting) return;
     obs.disconnect();
     near = true; render();
-  }, { rootMargin: "600px 0px" }).observe(stage);
+  }, { rootMargin: "200% 0px" });
+  heroReady.then(() => nearIO.observe(stage));
+  // the rest of the year is fetched in the background with the other photos, nearest month first; they are only
+  // seen after a few turns of the line, so they wait behind the photos in the next couple of sections
+  const fromNow = i => Math.min(wrapN(i - now), wrapN(now - i));
+  MONTHS.map((m, i) => i).sort((a, b) => fromNow(a) - fromNow(b)).forEach(i => {
+    const real = photoUrl(MONTHS[i][8]);
+    if (real) aheadJobs.push({ el: stage, run: () => warm(real), later: 2 });
+  });
   if (!reduce) when(mcEl, () => { pos = target - 2.6; render(); kick(); });
   }
 
