@@ -1,0 +1,24 @@
+# Netlify response headers.
+# Pictures: a returning visitor's browser uses its copy straight away instead of asking the server about
+# every photo first. After an hour it still shows the copy at once and checks for a newer one in the
+# background, so a replaced photo shows from the next visit on. To make a replacement show on the very
+# next visit, give the new file a new name.
+# HTML, CSS and JS keep Netlify's default (always checked), so a deploy shows up at once.
+/assets/bare.webp
+  Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
+/assets/mossy.webp
+  Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
+/assets/mask.webp
+  Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
+/assets/night-bare.webp
+  Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
+/assets/night-mossy.webp
+  Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
+/assets/night-mask.webp
+  Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
+/assets/photos/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
+/assets/pills/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
+/assets/stand/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
