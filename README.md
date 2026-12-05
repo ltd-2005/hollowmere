@@ -1,5 +1,8 @@
 # Hollowmere Garden
 
+**Live site: https://ltd2005the1st-source.github.io/hollowmere/** (GitHub Pages)  
+Also live on Netlify: https://hollow-mere.netlify.app
+
 Promo site for a woodland garden that is open all year. It is one page with no build step.
 
 ## What's on the page
@@ -39,6 +42,8 @@ The section photos live in `assets/photos/` as AVIF with a WebP fallback (slots,
 - `assets/night-*.webp`: the night picture pair.
 - `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `site.webmanifest`: the sprout from the wordmark, in moss on bark, as the site icon.
 - `tools/make-photos.py`: builds the section photos from the original PNGs.
+- `.github/workflows/pages.yml`: publishes the site to GitHub Pages on every push to `main`. It copies only the files the page serves, so every path in the page must stay relative (no leading `/`), since the site lives under `/hollowmere/` there.
+- `_headers`: Netlify's cache rules for the pictures. GitHub Pages ignores it.
 
 ## Run it locally
 
@@ -48,3 +53,10 @@ Open it through a local web server, not as a file. Browsers block WebGL from rea
 python3 -m http.server 8000
 # then open http://localhost:8000
 ```
+
+## Hosting
+
+Both hosts deploy `main` on their own, so a merged pull request shows up on both within a few minutes.
+
+- GitHub Pages: https://ltd2005the1st-source.github.io/hollowmere/ (the `GitHub Pages` workflow; repo Settings > Pages > Source must be "GitHub Actions").
+- Netlify: https://hollow-mere.netlify.app (Netlify project `hollow-mere`, production branch `main`).
