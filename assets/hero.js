@@ -19,7 +19,9 @@
   let W = 0, H = 0, dpr = 1, panX = 0.5, cover = { ox: 0, oy: 0, dw: 1, dh: 1 };
   function layout() {
     const r = hero.getBoundingClientRect();
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    // the picture holds about 1.6 of its pixels per CSS pixel across a phone's portrait slice, so drawing at more
+    // than 1.5x there only costs the GPU work it cannot show
+    dpr = Math.min(coarse ? 1.5 : 2, window.devicePixelRatio || 1);
     W = Math.max(1, Math.round(r.width * dpr)); H = Math.max(1, Math.round(r.height * dpr));
     canvas.width = W; canvas.height = H;
     // portrait screens see a narrow slice; lean it toward the long run of branch with the fork in view
@@ -79,6 +81,7 @@
       i0 = Math.max(0, Math.floor((Math.min(px, cx) - R) / sx)); i1 = Math.min(GW - 1, Math.ceil((Math.max(px, cx) + R) / sx));
       j0 = Math.max(0, Math.floor((Math.min(py, cy) - R) / sy)); j1 = Math.min(GH - 1, Math.ceil((Math.max(py, cy) + R) / sy));
     }
+    let bi0 = GW, bi1 = -1, bj0 = GH, bj1 = -1;
     for (let j = 0; j < GH; j++) {
       const rowIn = j >= j0 && j <= j1;
       for (let i = 0; i < GW; i++) {
@@ -92,10 +95,18 @@
           const d = Math.sqrt(dx * dx + ey * ey);
           if (d < R) { const x = Math.min(1, Math.max(0, (d - inner) / (R - inner))); t = Math.pow(1 - x, 1.6); }
         } else if (g < 1e-4) { if (g) grow[k] = 0; continue; }
-        grow[k] = g + (t - g) * (t > g ? rise : fall);
+        const v = grow[k] = g + (t - g) * (t > g ? rise : fall);
+        if (v !== 0) { if (i < bi0) bi0 = i; if (i > bi1) bi1 = i; if (j < bj0) bj0 = j; if (j > bj1) bj1 = j; }
       }
     }
+    // rows that changed since the last upload: where there was growth before, and where there is now
+    if (box) { dirty[0] = Math.min(dirty[0], box[2]); dirty[1] = Math.max(dirty[1], box[3]); }
+    box = bi1 < 0 ? null : [bi0, bi1, bj0, bj1];
+    if (box) { dirty[0] = Math.min(dirty[0], bj0); dirty[1] = Math.max(dirty[1], bj1); }
   }
+  // the cells that hold any growth ([i0, i1, j0, j1], or null), and the field rows the GPU copy is behind on
+  let box = null;
+  const dirty = [0, GH - 1];
   function settleField(c) { for (let n = 0; n < 60; n++) stepField(0.1, c); }
 
   // the touch-screen wanderer: when nobody is touching, an invisible hand drifts along the branch
@@ -125,7 +136,7 @@
   // without this, phones may read the textures (and the growth field) at low precision and step the front
   precision highp sampler2D;
   uniform sampler2D uBare, uMoss, uMask, uGrow;
-  uniform vec2 uRes, uOff, uSize; uniform float uTime;
+  uniform vec2 uRes, uOff, uSize; uniform float uTime, uClip;
   out vec4 o;
   // Integer hash of a lattice point (pcg2d). It must be exact: the old float hash (fract of p*123.34)
   // jumped to a new value on a one-bit rounding change, and GPU compilers round "i+1" differently from
@@ -191,7 +202,8 @@
     float dew = .75 + .25 * sin(uTime * 3. + n * 40.);
     float lum = dot(outc, vec3(.3, .59, .11));
     outc += edge * dew * smoothstep(.1, .5, mk.r) * vec3(1., .94, .7) * (.2 + .32 * lum);
-    o = vec4(outc, 1.);
+    // phones: only the growing patch is drawn and the still picture shows through everywhere else
+    o = vec4(outc, uClip > .5 ? smoothstep(0., .004, g) : 1.);
   }`;
   function initGL(bareI, mossI, maskI) {
     gl = canvas.getContext("webgl2", { antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false });
@@ -217,13 +229,38 @@
     texGrow = tex(3, null, false, true);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, GW, GH);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    ["uBare","uMoss","uMask","uGrow","uRes","uOff","uSize","uTime"].forEach(n => uni[n] = gl.getUniformLocation(prog, n));
+    ["uBare","uMoss","uMask","uGrow","uRes","uOff","uSize","uTime","uClip"].forEach(n => uni[n] = gl.getUniformLocation(prog, n));
     gl.uniform1i(uni.uBare, 0); gl.uniform1i(uni.uMoss, 1); gl.uniform1i(uni.uMask, 2); gl.uniform1i(uni.uGrow, 3);
+    gl.uniform1f(uni.uClip, clip ? 1 : 0);
     return true;
   }
+  // On touch screens the canvas is transparent wherever nothing grows, and the shader only runs inside a box
+  // around the growth (the full-screen pass at phone resolution was the heaviest thing on the page there).
+  // Desktop keeps drawing the whole picture every frame, exactly as before.
+  const clip = coarse;
+  let drewEmpty = false;
   function drawGL(now) {
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texGrow);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GW, GH, gl.RED, gl.FLOAT, grow);
+    // only the rows that changed go up to the GPU
+    if (dirty[1] >= dirty[0]) {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, dirty[0], GW, dirty[1] - dirty[0] + 1, gl.RED, gl.FLOAT, grow, dirty[0] * GW);
+      dirty[0] = GH; dirty[1] = -1;
+    }
+    if (clip) {
+      if (!box) {
+        if (!drewEmpty) { gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); drewEmpty = true; }
+        return;
+      }
+      drewEmpty = false;
+      // the box in canvas pixels, padded by the reach of the smooth field read and the soft edge
+      const sx = cover.dw / GW, sy = cover.dh / GH;
+      const x0 = Math.max(0, Math.floor(cover.ox + (box[0] - 3) * sx)), x1 = Math.min(W, Math.ceil(cover.ox + (box[1] + 4) * sx));
+      const y0 = Math.max(0, Math.floor(cover.oy + (box[2] - 3) * sy)), y1 = Math.min(H, Math.ceil(cover.oy + (box[3] + 4) * sy));
+      gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      if (x1 <= x0 || y1 <= y0) return;
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(x0, H - y1, x1 - x0, y1 - y0);
+    }
     gl.uniform2f(uni.uRes, W, H); gl.uniform2f(uni.uOff, cover.ox, cover.oy); gl.uniform2f(uni.uSize, cover.dw, cover.dh);
     gl.uniform1f(uni.uTime, now / 1000);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

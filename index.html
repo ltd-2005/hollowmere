@@ -138,7 +138,7 @@ a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 1px
 .shade .lead { color: var(--cream-2); }
 .data { font-family: var(--f-mono); font-size: 12.5px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
 .sec-head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 28px 64px; align-items: end; margin-bottom: clamp(48px, 6vw, 96px); }
-.sec-head .lead { justify-self: end; }
+.sec-head .lead, .sec-head .sec-cta { justify-self: end; }
 
 /* ---------- buttons ---------- */
 .btn {
@@ -872,7 +872,7 @@ body.curtain footer { position: sticky; bottom: 0; }
 
 @media (max-width: 1020px) {
   .sec-head, .grounds-body, .membership .inner, .foot-top, .journal-grid, .visit-panels { grid-template-columns: minmax(0, 1fr); }
-  .sec-head .lead { justify-self: start; }
+  .sec-head .lead, .sec-head .sec-cta { justify-self: start; }
   .map-wrap { position: static; }
   .visit-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "gate gate" "a b" "c d"; }
   .visit-stage .gate-wrap { max-width: 420px; width: 100%; justify-self: center; }
@@ -914,9 +914,99 @@ body.curtain footer { position: sticky; bottom: 0; }
   .tix li { grid-template-columns: minmax(0, 1fr) auto; }
   .tix .each { grid-column: 1; grid-row: 2; margin-top: -8px; }
   .tix .step { grid-row: 1 / 3; grid-column: 2; }
-  .interlude { height: 160vh; }
+  .interlude { height: 140vh; }
   .mq li { font-size: 40px; }
+
+  /* ---- phone pass: tighter rhythm, one idea per screen, long lists folded away ---- */
+  :root { --section: 76px; }
+  .lead { font-size: 17px; }
+  .display { font-size: clamp(40px, 11.6vw, 50px); }
+  .sec-head { gap: 18px; margin-bottom: 36px; }
+  /* hero: both buttons on one line, lead a touch smaller so the branch keeps the middle of the screen */
+  .hero .lead { font-size: 16px; line-height: 1.5; }
+  .hero-act { gap: 18px; }
+  .hero .ctas { flex-wrap: nowrap; gap: 8px; }
+  .hero .btn { padding: 14px 16px; gap: 8px; font-size: 14px; white-space: nowrap; }
+  .hero-bottom { gap: 14px; padding-bottom: max(22px, calc(env(safe-area-inset-bottom, 0px) + 12px)); }
+  .about { padding-block: 84px var(--section); }
+  .manifesto { font-size: clamp(28px, 8vw, 34px); }
+  .about-foot { margin-top: 32px; }
+  .stem { padding-block: 16px; }
+  .stem svg { height: 56px; }
+  /* seasons: the statement above already says this, so the line of cards follows the heading directly */
+  .seasons .sec-head .lead { display: none; }
+  .seasons .sec-head { margin-bottom: 8px; }
+  .mc-what { font-size: 28px; }
+  .mc-detail.play .lt { animation-duration: 700ms; }
+  /* grounds: the list folds to names and walking times; the picked area opens to show its note */
+  .area-btn { padding: 16px 0; row-gap: 0; }
+  .area-name { font-size: 24px; }
+  .area-btn p { max-height: 0; opacity: 0; overflow: hidden; transition: max-height 520ms var(--ease-out), opacity 360ms ease, padding 520ms var(--ease-out); }
+  .area-btn[aria-pressed="true"] p { max-height: 5.5em; opacity: 1; padding-top: 6px; }
+  .area-btn[aria-pressed="true"] .area-name { transform: none; }
+  .map-key { font-size: 13px; margin-top: 12px; }
+  /* flower line: both labels on one line */
+  .mq-head .data { font-size: 11px; white-space: nowrap; }
+  .mq-head { margin-bottom: 14px; }
+  .mq { padding-block: 32px; }
+  /* visit: the gate a little smaller, the four figures in a two by two grid */
+  .visit-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "gate gate" "a b" "c d"; gap: 22px 18px; margin-bottom: 44px; }
+  .visit-stage .gate-wrap { max-width: 280px; margin-bottom: 6px; }
+  .vfact { padding-top: 14px; gap: 4px; }
+  .vfact b { font-size: 38px; }
+  .vfact span { font-size: 14px; line-height: 1.4; }
+  /* opening hours and tickets share one spot, with a switch above them */
+  .visit .vp-tabs { display: grid; }
+  .visit-panels[data-show="hours"] .ticket, .visit-panels[data-show="tickets"] .panel:not(.ticket) { display: none; }
+  .visit-panels > .panel { animation: tabIn 480ms var(--ease-out) both; }
+  .panel { padding: 24px 22px; gap: 18px; border-radius: 16px; }
+  .tear { margin-inline: -22px; }
+  .panel-head { gap: 10px; }
+  .status { font-size: 13.5px; padding: 7px 12px 7px 10px; }
+  .dayline-ticks { font-size: 11px; }
+  .hours dt, .hours dd { padding: 11px 0; }
+  .total b { font-size: 40px; }
+  /* membership: the card photo is dropped (the drawn card says the same), the meadow arch sits smaller */
+  .membership { padding-top: 64px; }
+  .membership .inner { gap: 40px; }
+  .member-copy { gap: 26px; }
+  .perks li { padding: 13px 0; }
+  .member-media { margin-inline: auto; max-width: 300px; width: 100%; }
+  .member-media .small { display: none; }
+  .membership .stem { margin-top: 48px !important; }
+  /* journal */
+  .journal .inner { padding-top: 40px !important; }
+  .sec-cta { justify-self: start; }
+  .side-posts .post { padding-block: 22px; grid-template-columns: minmax(0, 1fr) 96px; }
+  .post.big h3 { font-size: 30px; }
+  /* footer: the link columns repeat the menu, so only where to find us and today's hours stay */
+  .foot-wrap { padding-top: 64px; }
+  .foot-top { gap: 28px; padding-bottom: 36px; }
+  .big-mark { font-size: 48px; }
+  .foot-cols > div:nth-child(2), .foot-cols > div:nth-child(3) { display: none; }
+  .foot-cols { gap: 24px; padding-top: 28px; font-size: 14.5px; }
+  .legal { margin-top: 28px; }
+  .signup .row { flex-wrap: nowrap; }
+  .signup input { flex: 1 1 0; padding: 15px 18px; }
 }
+@media (max-width: 380px) {
+  .hero .btn { padding: 13px 13px; font-size: 13.5px; }
+  .hero .btn svg { display: none; }
+  .vfact b { font-size: 34px; }
+}
+/* the hours / tickets switch only exists on phones */
+.vp-tabs {
+  display: none; position: relative; grid-template-columns: 1fr 1fr; margin-bottom: 14px; padding: 4px;
+  border-radius: 999px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--rule);
+}
+.vp-tabs button {
+  position: relative; z-index: 1; min-height: 44px; border: 0; background: none; cursor: pointer; border-radius: 999px;
+  font: 600 14.5px/1 var(--f-body); color: var(--ink-2); transition: color 300ms ease;
+}
+.vp-tabs button[aria-selected="true"] { color: var(--lichen); }
+.vp-ind { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px; background: var(--ink); transition: transform 480ms var(--ease-out); }
+.vp-tabs[data-show="tickets"] .vp-ind { transform: translateX(100%); }
+@keyframes tabIn { from { opacity: 0; transform: translateY(10px); } }
 
 @media (prefers-reduced-motion: reduce) {
   .intro { display: none; }
@@ -947,6 +1037,8 @@ body.curtain footer { position: sticky; bottom: 0; }
   .mq-track { flex-wrap: wrap; width: auto; }
   .mq ul { flex-wrap: wrap; padding-inline: 16px; }
   .js .map:not(.in) .route { opacity: 1; }
+  .visit-panels > .panel { animation: none; }
+  .vp-ind, .area-btn p { transition: none; }
 }
 </style>
 </head>
@@ -981,7 +1073,7 @@ body.curtain footer { position: sticky; bottom: 0; }
       <svg class="i-moon" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M14.5 11.2A6.2 6.2 0 0 1 6.8 3.5a6.2 6.2 0 1 0 7.7 7.7Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
       <svg class="i-sun" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="3.2" stroke="currentColor" stroke-width="1.4"/><path d="M9 1.5v2M9 14.5v2M1.5 9h2M14.5 9h2M3.7 3.7l1.4 1.4M12.9 12.9l1.4 1.4M3.7 14.3l1.4-1.4M12.9 5.1l1.4-1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
     </button>
-    <a class="btn btn-solid nav-cta" href="#visit">Book tickets</a>
+    <a class="btn btn-solid nav-cta" href="#visit" data-tab="tickets">Book tickets</a>
     <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="menu"><i aria-hidden="true"><b></b><b></b></i>Menu</button>
   </div>
 </header>
@@ -998,7 +1090,7 @@ body.curtain footer { position: sticky; bottom: 0; }
       <li><a href="#visit"><span>Visit</span></a></li>
       <li><a href="#membership"><span>Membership</span></a></li>
       <li><a href="#journal"><span>Journal</span></a></li>
-      <li><a href="#visit"><span><em>Book tickets</em></span></a></li>
+      <li><a href="#visit" data-tab="tickets"><span><em>Book tickets</em></span></a></li>
     </ul>
   </nav>
   <div class="foot wrap">
@@ -1022,7 +1114,7 @@ body.curtain footer { position: sticky; bottom: 0; }
     <div class="hero-act">
       <p class="lead" data-words style="--d:500ms">Bare wood in winter, moss and wildflowers by spring. Walk forty acres of woodland and meadow that change with every month of the year.</p>
       <div class="ctas" data-reveal style="--d:900ms">
-        <a class="btn btn-solid" href="#visit">Plan your visit
+        <a class="btn btn-solid" href="#visit" data-tab="hours">Plan your visit
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 8h11M9 3.5 13.5 8 9 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </a>
         <a class="btn btn-line" href="#seasons">See what's in flower</a>
@@ -1227,8 +1319,13 @@ body.curtain footer { position: sticky; bottom: 0; }
       <svg class="links-svg" id="linksSvg" aria-hidden="true"></svg>
     </div>
 
-    <div class="visit-panels">
-      <article class="panel" data-watch aria-labelledby="hoursTitle">
+    <div class="vp-tabs" id="vpTabs" role="tablist" aria-label="Visit details" data-show="hours">
+      <button type="button" role="tab" id="tabHours" aria-controls="panelHours" aria-selected="true" data-tab="hours">Opening hours</button>
+      <button type="button" role="tab" id="tabTix" aria-controls="panelTix" aria-selected="false" data-tab="tickets" tabindex="-1">Tickets</button>
+      <i class="vp-ind" aria-hidden="true"></i>
+    </div>
+    <div class="visit-panels" id="visitPanels" data-show="hours">
+      <article class="panel" id="panelHours" data-watch aria-labelledby="hoursTitle">
         <div class="panel-head">
           <h3 id="hoursTitle">Opening hours</h3>
           <span class="status" id="status"><span class="live-dot" data-live-dot></span><span id="statusText"><b>Open now</b></span></span>
@@ -1246,7 +1343,7 @@ body.curtain footer { position: sticky; bottom: 0; }
         <p class="panel-note">Times are UK time. Dogs on short leads are welcome everywhere except the Glasshouse.</p>
       </article>
 
-      <article class="panel ticket" data-watch aria-labelledby="ticketTitle">
+      <article class="panel ticket" id="panelTix" data-watch aria-labelledby="ticketTitle">
         <h3 id="ticketTitle">Tickets</h3>
         <ul class="tix" id="tix">
           <li data-price="14"><span class="who">Adult</span><span class="each">£14.00</span><span class="step"><button type="button" data-d="-1" aria-label="One fewer adult">−</button><output id="q-adult" aria-live="polite">2</output><button type="button" data-d="1" aria-label="One more adult">+</button></span></li>
@@ -1313,7 +1410,7 @@ body.curtain footer { position: sticky; bottom: 0; }
   <div class="inner" style="padding-top:var(--section)">
     <div class="sec-head">
       <h2 class="display" id="journalTitle" data-lines>Notes from <em>the potting shed.</em></h2>
-      <div style="justify-self:end" data-reveal><a class="btn btn-line" href="#journal">Read the journal</a></div>
+      <div class="sec-cta" data-reveal><a class="btn btn-line" href="#journal">Read the journal</a></div>
     </div>
     <div class="journal-grid">
       <a class="post big" href="#journal" id="leadPost">
@@ -1373,7 +1470,7 @@ body.curtain footer { position: sticky; bottom: 0; }
       </div>
       <div class="foot-cols">
         <div><h4>Find us</h4><ul><li>Hollowmere Lane</li><li>Ashcombe</li><li class="data">AS4 9HL</li></ul></div>
-        <div><h4>Visit</h4><ul><li><a href="#visit">Hours and tickets</a></li><li><a href="#grounds">Map of the grounds</a></li><li><a href="#visit">Getting here</a></li><li><a href="#visit">Accessibility</a></li></ul></div>
+        <div><h4>Visit</h4><ul><li><a href="#visit" data-tab="hours">Hours and tickets</a></li><li><a href="#grounds">Map of the grounds</a></li><li><a href="#visit">Getting here</a></li><li><a href="#visit">Accessibility</a></li></ul></div>
         <div><h4>Garden</h4><ul><li><a href="#seasons">What's in flower</a></li><li><a href="#journal">Journal</a></li><li><a href="#membership">Membership</a></li><li><a href="#membership">Volunteering</a></li></ul></div>
         <div><h4>Today</h4><ul><li class="data" data-open-hours>09:00–16:30</li><li data-last-entry>Last entry 15:30</li><li>Café open until 16:00</li></ul></div>
       </div>
