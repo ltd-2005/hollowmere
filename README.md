@@ -1,7 +1,7 @@
 # Hollowmere Garden
 
 **Live site: https://ltd-2005.github.io/hollowmere/** (GitHub Pages)  
-Also live on Netlify: https://hollow-mere.netlify.app
+Also live on Netlify: https://hollow-mere.netlify.app and Vercel: https://hollowmere-eight.vercel.app
 
 Promo site for a woodland garden that is open all year. It is one page with no build step.
 
@@ -56,7 +56,8 @@ python3 -m http.server 8000
 
 ## Hosting
 
-Both hosts deploy `main` on their own, so a merged pull request shows up on both within a few minutes.
+All three hosts deploy `main` on their own, so a merged pull request shows up on each within a few minutes.
 
 - GitHub Pages: https://ltd-2005.github.io/hollowmere/ (the `GitHub Pages` workflow; repo Settings > Pages > Source must be "GitHub Actions").
 - Netlify: https://hollow-mere.netlify.app (Netlify project `hollow-mere`, production branch `main`).
+- Vercel: https://hollowmere-eight.vercel.app (served from the root, no build step). Vercel ignores `_headers`.
