@@ -407,10 +407,11 @@
   }
 
   // layout: measured from the card's CSS width so the line keeps its proportions at every screen size
-  let cw = 300, step1 = 300, stepN = 240;
+  let cw = 300, step1 = 300, stepN = 240, halfW = 800;
   const SIDE = 0.74; // a neighbour's size next to the middle card
   function measure() {
     cw = cards[0].li.offsetWidth || cw;
+    halfW = (stage.clientWidth || innerWidth) / 2;
     const gap = cw * 0.09;
     step1 = cw * (0.5 + SIDE / 2) + gap;  // middle card to its neighbour
     stepN = cw * SIDE * 0.92 + gap;       // between cards further out
@@ -426,11 +427,12 @@
     cards.forEach((c, i) => {
       const d = wrapN(i - pos + N / 2) - N / 2; // -6 … 6, the shortest way round the loop
       const a = Math.abs(d), sg = Math.sign(d), near1 = Math.min(a, 1);
-      const far = a > 4.2;
+      const s = a <= 1 ? 1 - (1 - SIDE) * a : Math.max(0.5, SIDE - 0.06 * (a - 1));
+      // cards wholly past the edge of the screen are not drawn at all (on a phone that is all but three)
+      const far = a > 4.2 || (xAt(a) - cw * s * 0.5) * 1500 / (1540 + a * 70) > halfW + 40; // 1500: the stage perspective
+      if (near && (a < 3.5 || !saveData && a < 4.2)) load(c, i);
       c.li.classList.toggle("far", far);
       if (far) return;
-      if (near && (a < 3.5 || !saveData && a < 4.2)) load(c, i);
-      const s = a <= 1 ? 1 - (1 - SIDE) * a : Math.max(0.5, SIDE - 0.06 * (a - 1));
       const x = sg * xAt(a), z = -a * 70 - near1 * 40, ry = -sg * near1 * 14 - sg * Math.max(0, a - 1) * 4;
       c.li.style.transform = `translate3d(${x.toFixed(2)}px, 0, ${z.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) scale(${s.toFixed(4)})`;
       c.li.style.zIndex = String(100 - Math.round(a * 10));
@@ -802,6 +804,26 @@
   });
   renderTix(false);
 
+  /* ---------------- phones: opening hours and tickets share one spot, with a switch above ---------------- */
+  const vpTabs = $("#vpTabs"), vpPanels = $("#visitPanels"), tabBtns = $$("[role=tab]", vpTabs);
+  function setTab(which, focus) {
+    vpTabs.dataset.show = vpPanels.dataset.show = which;
+    tabBtns.forEach(b => {
+      const on = b.dataset.tab === which;
+      b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    });
+  }
+  vpTabs.addEventListener("click", e => { const b = e.target.closest("[role=tab]"); if (b) setTab(b.dataset.tab); });
+  vpTabs.addEventListener("keydown", e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    setTab(vpPanels.dataset.show === "hours" ? "tickets" : "hours", true);
+  });
+  // "Book tickets" opens on the tickets side, "Plan your visit" on the hours
+  document.addEventListener("click", e => { const a = e.target.closest?.("a[data-tab]"); if (a) setTab(a.dataset.tab); }, true);
+
   /* ---------------- member card: tilts toward the pointer, light slides across it ---------------- */
   const card = $("#mcard");
   if (fine && !reduce) {
@@ -907,18 +929,29 @@
   const dome = $("#dome"), membership = $("#membership");
   let lastY = scrollY, navAway = false;
 
+  // only words whose value changed are touched, so a scroll frame restyles a handful of words, not all of them
   function setFill(f, p) {
     const n = f.items.length;
     f.items.forEach((w, i) => {
       const x = clamp((p * (n + 5) - i) / 5);
-      if (w.classList.contains("inlay")) w.style.setProperty("--inlay", (0.2 + 0.8 * x).toFixed(3));
-      else w.style.setProperty("--o", (0.16 + 0.84 * x).toFixed(3));
+      const v = (w._inlay ??= w.classList.contains("inlay")) ? (0.2 + 0.8 * x).toFixed(3) : (0.16 + 0.84 * x).toFixed(3);
+      if (w._v === v) return;
+      w._v = v;
+      w.style.setProperty(w._inlay ? "--inlay" : "--o", v);
     });
   }
 
   function onFrame() {
     ticking = false;
     const y = scrollY, vh = innerHeight;
+    // every box this frame needs is measured first, before anything is written, so the browser lays the page
+    // out once per frame instead of once per effect (that back and forth is what made phones stutter)
+    const rect = el => el.getBoundingClientRect();
+    const parR = parImgs.map(p => rect(p.box)), figR = parFigs.map(p => rect(p.el));
+    const fillR = fills.map(f => (f.scrub ? null : rect(f.el)));
+    const ir = rect(interlude), stemR = stems.map(s => (s.path ? rect(s.svg) : null));
+    const mr = rect(membership), cr = fine ? null : rect(card), mb = rect(mainEl).bottom;
+    const footH = mb < vh + 50 ? footer.offsetHeight : 0;
 
     // nav: transparent over the hero, a floating capsule after; hides while reading down, returns on the way up
     nav.classList.toggle("solid", y > vh * 0.6);
@@ -941,42 +974,44 @@
     }
 
     // pictures drift inside their frames
-    parImgs.forEach(({ img, box, par }) => {
-      const r = box.getBoundingClientRect();
+    parImgs.forEach(({ img, par }, i) => {
+      const r = parR[i];
       if (r.bottom < -50 || r.top > vh + 50) return;
       const p = clamp((vh - r.top) / (vh + r.height));
       img.style.transform = `translate3d(0, ${((p - 0.5) * par).toFixed(1)}px, 0) scale(1.14)`;
     });
-    parFigs.forEach(({ el, par }) => {
-      const r = el.getBoundingClientRect();
+    parFigs.forEach(({ el, par }, i) => {
+      const r = figR[i];
       if (r.bottom < -50 || r.top > vh + 50) return;
       const p = clamp((vh - r.top) / (vh + r.height));
       el.style.transform = `translate3d(0, ${((p - 0.5) * par).toFixed(1)}px, 0)`;
     });
 
     // statements light up word by word
-    fills.forEach(f => {
+    fills.forEach((f, i) => {
       if (f.scrub) return;
-      const r = f.el.getBoundingClientRect();
+      const r = fillR[i];
       if (r.bottom < -100 || r.top > vh + 100) return;
       setFill(f, clamp((vh * 0.88 - r.top) / (r.height + vh * 0.32)));
     });
 
     // interlude: the photo opens from a small window to the full screen, then the quote lights up
-    const ir = interlude.getBoundingClientRect();
     if (ir.bottom > 0 && ir.top < vh) {
       const q = clamp(-ir.top / Math.max(1, ir.height - vh));
       const k = easeOut(clamp(q / 0.55));
-      const iy = (1 - k) * 24, ix = (1 - k) * 30, rad = (1 - k) * 220;
+      // on a phone the window starts wider, so it reads as an arched doorway rather than a slot
+      const narrow = innerWidth <= 600;
+      const iy = (1 - k) * (narrow ? 17 : 24), ix = (1 - k) * (narrow ? 11 : 30);
+      const rad = (1 - k) * (narrow ? Math.min(220, innerWidth * 0.39) : 220);
       interPh.style.clipPath = `inset(${iy}% ${ix}% ${iy}% ${ix}% round ${rad}px ${rad}px 8px 8px)`;
       interImg.style.transform = `scale(${(1.3 - 0.3 * k).toFixed(4)})`;
       fills.forEach(f => { if (f.scrub) setFill(f, clamp((q - 0.12) / 0.5)); });
     }
 
     // section-break stems draw themselves as they cross the screen
-    stems.forEach(s => {
+    stems.forEach((s, i) => {
       if (!s.path) return;
-      const r = s.svg.getBoundingClientRect();
+      const r = stemR[i];
       if (r.bottom < -40 || r.top > vh + 40) return;
       const p = clamp((vh * 0.96 - r.top) / (vh * 0.62));
       s.path.style.strokeDashoffset = (s.len * (1 - p)).toFixed(1);
@@ -985,19 +1020,16 @@
     });
 
     // membership: the dark band rises with a dome that flattens as it arrives
-    const mr = membership.getBoundingClientRect();
     if (mr.top < vh * 1.2 && mr.bottom > 0) dome.style.setProperty("--dome", clamp(1 - (vh - mr.top) / (vh * 0.75)).toFixed(3));
 
     // member card leans a little with the scroll on touch screens
     if (!fine) {
-      const cr = card.getBoundingClientRect();
       if (cr.bottom > 0 && cr.top < vh) card.style.setProperty("--rx", ((cr.top / vh - 0.5) * 10).toFixed(2) + "deg");
     }
 
     // footer: the giant wordmark stands up letter by letter as the page lifts away
-    const mb = mainEl.getBoundingClientRect().bottom;
     if (mb < vh + 50) {
-      const p = clamp((vh - mb) / Math.max(1, footer.offsetHeight));
+      const p = clamp((vh - mb) / Math.max(1, footH));
       giantLetters.forEach((l, i) => l.style.setProperty("--gy", ((1 - easeOut(clamp(p * 1.7 - 0.45 - i * 0.045))) * 105).toFixed(1) + "%"));
     }
   }

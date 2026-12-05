@@ -17,6 +17,7 @@ Promo site for a woodland garden that is open all year. It is one page with no b
 - **Footer:** on screens where it fits, the page lifts away to show it, and a full-width wordmark stands up letter by letter.
 - **Section breaks:** hand-drawn stems with leaves that grow across the page as you scroll past.
 - **Scrolling:** the Daybook scroll engine. Mouse-wheel scrolling glides smoothly, nav links glide to their section, and the highlighted nav link and the address bar follow the section on screen. The nav gathers into a floating capsule past the hero.
+- **On phones:** the page is about a fifth shorter. Section spacing is tighter. Seasons drops the line that repeats the opening statement. The grounds list shows names and walking times, and only the picked area opens to show its note. The four visit figures sit two by two. Opening hours and tickets share one spot with a switch above them ("Book tickets" links open the tickets side). The membership card photo is dropped and the meadow arch is smaller. The footer keeps only the address and today's hours (the link columns repeat the menu). For speed, the hero draws at up to 1.5x pixel density and only around the growing moss, with the still picture showing everywhere else. The month cards that are off screen are not drawn. Every scroll frame measures the page once before it changes anything.
 - **Reduced motion:** every reveal becomes a plain fade or shows at once, and nothing moves on scroll.
 
 All names, prices and copy are placeholders.
