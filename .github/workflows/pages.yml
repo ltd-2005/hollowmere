@@ -1,0 +1,53 @@
+# Publishes the site to GitHub Pages: https://ltd2005the1st-source.github.io/hollowmere/
+# Every push to main deploys. Pull requests only build the bundle, to check it.
+# Netlify (hollow-mere.netlify.app) keeps deploying from main on its own; this does not touch it.
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # The site has no build step: copy what the page serves, leave out the
+      # repo-only files (README, tools, Netlify's _headers).
+      - name: Gather the site
+        run: |
+          mkdir _site
+          cp index.html favicon.ico favicon.svg apple-touch-icon.png icon-192.png icon-512.png site.webmanifest _site/
+          cp -r assets _site/
+          touch _site/.nojekyll
+          # Every local path in the page must be relative, or it breaks under /hollowmere/.
+          if grep -nE '(src|href|srcset)="/[^/]' _site/index.html; then
+            echo "::error::index.html has a root-relative path; it will 404 on GitHub Pages"; exit 1
+          fi
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
