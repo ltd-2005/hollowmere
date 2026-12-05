@@ -1,4 +1,4 @@
-# Publishes the site to GitHub Pages: https://ltd2005the1st-source.github.io/hollowmere/
+# Publishes the site to GitHub Pages: https://ltd-2005.github.io/hollowmere/
 # Every push to main deploys. Pull requests only build the bundle, to check it.
 # Netlify (hollow-mere.netlify.app) keeps deploying from main on its own; this does not touch it.
 name: GitHub Pages
