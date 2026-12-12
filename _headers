@@ -16,6 +16,14 @@
   Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
 /assets/night-mask.webp
   Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
+/assets/bare.avif
+  Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
+/assets/mossy.avif
+  Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
+/assets/night-bare.avif
+  Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
+/assets/night-mossy.avif
+  Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
 /assets/photos/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=2592000
 /assets/pills/*

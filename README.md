@@ -27,7 +27,15 @@ All names, prices and copy are placeholders.
 
 ## Photos
 
-The section photos live in `assets/photos/` as AVIF with a WebP fallback (slots, sizes and how to rebuild them are in `assets/photos/README.md`). The hero pictures load first (all three are preloaded from the page head, since they lift the curtain). Once they are in, every photo within two screens of the viewport loads straight away, and when the page has finished loading the rest follow in the background, nearest first and three at a time, so they are already there when you scroll to them. In Seasons, the cards in view get their photos as soon as the line is within two screens, and the other months are fetched in the background too. With Save-Data on or a 2G connection, only the near-screen loading runs. `_headers` lets browsers reuse pictures they already have on a return visit (checked in the background after an hour), so if you replace a photo and want it to show on everyone's next visit, give the new file a new name. The illustrated map has its area names and walking routes laid over it in the browser. The small photo pills in the opening statement and the flower line come from `assets/pills/`. If a photo is ever missing from the `PHOTOS` list in `assets/site.js`, its slot falls back to a stand-in cut from the hero photography (`assets/stand/`).
+The section photos live in `assets/photos/` at two to four widths each, as AVIF with a WebP fallback (slots, widths and how to rebuild them are in `assets/photos/README.md`). The page measures each frame and tells the browser how wide it really is, so a phone showing a card 280px wide downloads the 720 file, not the 1080 one, and no screen is sent more than 2x.
+
+Loading order, first screen first:
+- The bare branch comes first, in AVIF (preloaded from the page head). The curtain lifts as soon as it is painted. The moss picture and the mask only start once it is in, so on a slow link nothing shares its bandwidth.
+- Every photo below the fold is held while the hero arrives (a small script in the page head holds them as the page is parsed). A photo that is on screen, or within a quarter screen of it, goes at once, so a jump from the nav never waits.
+- Once the hero is in (or after 8 seconds), every photo within two screens of the viewport loads straight away, and when the page has finished loading the rest follow in the background, nearest first and three at a time, so they are already there when you scroll to them. In Seasons, the cards in view get their photos as soon as the line is within two screens, and the other months are fetched in the background too.
+- On a slow link (3G, a reported speed under 3 Mbps, or `?slow` in the address to test it) every photo first loads at 1x, then each is sharpened, nearest first, once all are in. With Save-Data on or a 2G connection, only the near-screen loading runs.
+
+Return visits: `_headers` lets browsers on Netlify reuse pictures they already have (checked in the background after an hour). GitHub Pages cannot set cache rules, so `sw.js` (a service worker that only handles pictures, never the page or its scripts) serves pictures from the browser's own store and refreshes a copy in the background once a day. So if you replace a photo, give the new file a new name, or it can show the old one for up to a day. The illustrated map has its area names and walking routes laid over it in the browser. The small photo pills in the opening statement and the flower line come from `assets/pills/`. If a photo is ever missing from the `PHOTOS` list in `assets/site.js`, its slot falls back to a stand-in cut from the hero photography (`assets/stand/`).
 
 ## Files
 
@@ -38,12 +46,14 @@ The section photos live in `assets/photos/` as AVIF with a WebP fallback (slots,
 - `assets/stand/`: stand-in pictures cut from the hero photography.
 - `assets/photos/`: the section photos.
 - `assets/pills/`: small crops of those photos for the opening statement and the flower line.
-- `assets/bare.webp`, `assets/mossy.webp`, `assets/mask.webp`: the day picture pair. In the mask, the red channel marks moss and the green channel marks flower heads. The mask is lossless so those channels stay exact.
-- `assets/night-*.webp`: the night picture pair.
+- `assets/bare.*`, `assets/mossy.*`, `assets/mask.webp`: the day picture pair, as AVIF (what most browsers load) and WebP. In the mask, the red channel marks moss and the green channel marks flower heads. The mask is lossless so those channels stay exact.
+- `assets/night-*`: the night picture pair.
 - `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `site.webmanifest`: the sprout from the wordmark, in moss on bark, as the site icon.
-- `tools/make-photos.py`: builds the section photos from the original PNGs.
+- `tools/make-photos.py`: builds the section photos from the original PNGs, at each width, with quality picked by measurement (SSIM 0.96 or better).
+- `tools/make-hero.py`: builds the hero pictures' AVIF copies, never softer than the WebP by the same measure.
+- `sw.js`: the pictures-only service worker for return visits.
 - `.github/workflows/pages.yml`: publishes the site to GitHub Pages on every push to `main`. It copies only the files the page serves, so every path in the page must stay relative (no leading `/`), since the site lives under `/hollowmere/` there.
-- `_headers`: Netlify's cache rules for the pictures. GitHub Pages ignores it.
+- `_headers`: Netlify's cache rules for the pictures. GitHub Pages ignores it (`sw.js` covers it there).
 
 ## Run it locally
 

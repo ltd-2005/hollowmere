@@ -14,64 +14,144 @@
   let active = "top", jumping = null, jraf = 0, stopJump = null, jumpEnded = 0;
 
   /* ---------------- photos ----------------
-     Every picture slot names the photo it shows (data-photo). Each photo is in assets/photos/ twice:
-     an AVIF that most browsers load, and a WebP for the rest (tools/make-photos.py builds both).
-     A slot whose photo is not on this list shows a stand-in cut from the hero photography instead. */
-  const PHOTOS = [
-    "month-01", "month-02", "month-03", "month-04", "month-05", "month-06",
-    "month-07", "month-08", "month-09", "month-10", "month-11", "month-12",
-    "grounds-map", "north-wall", "visit-gate", "member-meadow", "member-card",
-    "journal-hands-moss", "journal-snowdrops", "journal-ice-lilies",
-  ];
-  const photoUrl = name => (name && PHOTOS.includes(name) ? "assets/photos/" + name : null);
-  // <picture> lets the browser take the AVIF when it can read it and the WebP when it cannot
-  const picture = (base, attrs = "") =>
-    `<picture><source type="image/avif" srcset="${base}.avif"><img src="${base}.webp" decoding="async" ${attrs}></picture>`;
-  // warm a photo into the cache in whichever format this browser will ask for
-  const avifTest = new Promise(res => {
-    const t = new Image();
-    t.onload = () => res(t.width > 0); t.onerror = () => res(false);
-    t.src = "data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAIQAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAAAQAAAAEAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAKW1kYXQSAAoIGAAGiAhoNCAyExlHh4Yhh5555oAAAJBAyRxhQr4=";
-  });
+     Every picture slot names the photo it shows (data-photo). Each photo is in assets/photos/ at a few widths
+     (slot-480.avif, slot-720.avif ...), as an AVIF that most browsers load and a WebP for the rest
+     (tools/make-photos.py builds them all). The page measures how wide each frame really is and passes that on as
+     `sizes`, so the browser fetches the smallest file that is still sharp there: a phone showing a card 280px wide
+     takes the 720 file, not the 1080 one. A slot whose photo is not on this list shows a stand-in cut from the
+     hero photography instead. */
+  const PORTRAIT = [480, 720, 1080];
+  const PHOTOS = {
+    "month-01": PORTRAIT, "month-02": PORTRAIT, "month-03": PORTRAIT, "month-04": PORTRAIT,
+    "month-05": PORTRAIT, "month-06": PORTRAIT, "month-07": PORTRAIT, "month-08": PORTRAIT,
+    "month-09": PORTRAIT, "month-10": PORTRAIT, "month-11": PORTRAIT, "month-12": PORTRAIT,
+    "grounds-map": [720, 1080, 1600], "north-wall": [800, 1280, 1800, 2400], "visit-gate": PORTRAIT,
+    "member-meadow": PORTRAIT, "member-card": [480, 640], "journal-hands-moss": [720, 1200, 1800],
+    "journal-snowdrops": [240, 480], "journal-ice-lilies": [240, 480],
+  };
+  const photoUrl = name => (name && PHOTOS[name] ? "assets/photos/" + name : null);
+  const widthsOf = base => PHOTOS[base.slice(base.lastIndexOf("/") + 1)];
+  const srcsetOf = (base, ext) => widthsOf(base).map(w => `${base}-${w}.${ext} ${w}w`).join(", ");
+
+  // the network: on Save-Data or 2G only what is near the screen loads ("lean"); on any slow link (3G, or a
+  // reported speed under 3 Mbps, or ?slow to test) every photo first loads at 1x and is sharpened once all are in
+  const conn = navigator.connection || {};
+  const lean = !!conn.saveData || /(^|-)2g/.test(conn.effectiveType || "");
+  const slowNet = lean || /3g/.test(conn.effectiveType || "") || (conn.downlink > 0 && conn.downlink < 3) || /[?&]slow\b/.test(location.search);
+  const DPR = window.devicePixelRatio || 1;
+  let dprCap = slowNet && !lean && DPR > 1 ? 1 : 2; // nobody can see past 2x at arm's length, and the file is half the size
+  // the width to ask for: the frame's width, 14% more for the zoom the photos sit at inside their frames,
+  // at most 2x, and 10% under that (an upscale nobody can see that often saves a whole size step)
+  const OVER = 1.14;
+  const sizesFor = (cssW, over = OVER) => Math.max(1, Math.round(cssW * over * 0.9 * Math.min(DPR, dprCap) / DPR)) + "px";
+  const FRAME = ".frame, .mc-face, .frame-in";
+  const managed = new Set();   // photos whose `sizes` the page keeps up to date
+  function setSizes(img) {
+    const pic = img.parentElement?.tagName === "PICTURE" ? img.parentElement : null;
+    if (!pic) return;          // the little flower pills have one file each
+    managed.add(img);
+    const box = img.closest(FRAME) || pic.parentElement;
+    const s = sizesFor(box.offsetWidth || innerWidth, img.style.transform === "none" ? 1 : OVER); // the map is not zoomed
+    // the <source> first: if the img changed first, the source would still say otherwise for a moment and the
+    // browser would start the bigger file
+    pic.querySelectorAll("source").forEach(x => { x.sizes = s; });
+    img.sizes = s;
+  }
+  // a <picture> for a photo, for slots built by script; `sizes` is the frame's CSS width
+  const picture = (base, attrs = "", cssW = 400, over = OVER) => {
+    const s = sizesFor(cssW, over), ws = widthsOf(base);
+    return `<picture><source type="image/avif" srcset="${srcsetOf(base, "avif")}" sizes="${s}">` +
+      `<img src="${base}-${ws[ws.length >> 1]}.webp" srcset="${srcsetOf(base, "webp")}" sizes="${s}" decoding="async" ${attrs}></picture>`;
+  };
+  // fetch a photo that is not on the page yet into the cache, picked exactly as its slot will pick it later
+  // (same srcset, same sizes, AVIF where the browser can read it), so the slot paints from the cache
   const warmed = new Map();
-  const warm = base => {
-    if (!warmed.has(base)) warmed.set(base, avifTest.then(a => new Promise(res => {
-      const i = new Image(); i.onload = i.onerror = res; i.src = base + (a ? ".avif" : ".webp");
-    })));
-    return warmed.get(base);
+  const warm = (base, cssW) => {
+    const key = base + "@" + sizesFor(cssW);
+    if (!warmed.has(key)) {
+      const d = document.createElement("div");
+      d.innerHTML = picture(base, "", cssW);
+      warmed.set(key, settle($("img", d)));
+    }
+    return warmed.get(key);
   };
 
-  /* ---------------- loading ahead ----------------
-     Photos should already be in place when the page reaches them, even on a fast scroll or a jump from the nav.
-     Native lazy loading waits until a picture is nearly on screen (Safari and Firefox wait longest), so once the
-     hero pictures are in (they come first, they lift the curtain), two things take over:
-     - anything within two screens of the viewport loads straight away, and keeps doing so as the page scrolls;
-     - once the page has finished loading, every other photo follows while the browser is idle, nearest first,
-       three at a time, including the month cards that are not in the line yet.
-     Each photo is decoded as it arrives, so it paints at once instead of popping in.
-     On Save-Data or a 2G connection only the near-screen part runs. */
+  /* ---------------- loading order ----------------
+     Photos should already be in place when the page reaches them, even on a fast scroll or a jump from the nav,
+     but never at the cost of the first screen. So:
+     - while the hero is arriving, photos below the fold are held (the script in <head> holds them as the page is
+       parsed); one that is on screen, or within a quarter screen of it, goes at once;
+     - once the hero is in, anything within two screens loads straight away, and keeps doing so as the page scrolls;
+     - once the page has finished loading, every other photo follows, nearest first, three at a time, including
+       the month cards that are not in the line yet;
+     - on a slow link they all load at 1x first, then are sharpened one by one, nearest first.
+     Each photo is decoded as it arrives, so it paints at once instead of popping in. Save-Data/2G: only the
+     near-screen part runs. */
   let heroGo;
   const heroReady = new Promise(res => { heroGo = res; });
-  const slowNet = (() => { const c = navigator.connection || {}; return !!c.saveData || /2g/.test(c.effectiveType || ""); })();
   const aheadJobs = []; // { el, run, later }: el places the job on the page (later pushes it back by that many
                         // screens), run() loads it and resolves when it is done
-  const settle = img => new Promise(res => {
-    const done = () => { if (img.naturalWidth && img.decode) img.decode().then(res, res); else res(); };
-    if (img.complete) done();
-    else { img.addEventListener("load", done, { once: true }); img.addEventListener("error", res, { once: true }); }
-  });
-  const fetchNow = img => {
-    if (!img._ahead) { img.loading = "eager"; img._ahead = settle(img); }
+  function settle(img) {
+    return new Promise(res => {
+      const done = () => { if (img.naturalWidth && img.decode) img.decode().then(res, res); else res(); };
+      if (img.complete && (img.currentSrc || img.src)) done();
+      else { img.addEventListener("load", done, { once: true }); img.addEventListener("error", () => res(), { once: true }); }
+    });
+  }
+  const HOLD = "data-hold-srcset", HOLDSRC = "data-hold-src";
+  const unmove = (el, from, to) => { if (el.hasAttribute(from)) { el.setAttribute(to, el.getAttribute(from)); el.removeAttribute(from); } };
+  function release(img) {
+    setSizes(img);
+    img._held = 0; // (copies made with cloneNode keep the attributes but not this flag, so the attributes decide)
+    const pic = img.parentElement?.tagName === "PICTURE" ? img.parentElement : null;
+    pic?.querySelectorAll("source").forEach(s => unmove(s, HOLD, "srcset"));
+    unmove(img, HOLD, "srcset"); unmove(img, HOLDSRC, "src");
+  }
+  const fetchNow = (img, high) => {
+    if (!img._ahead) {
+      img.fetchPriority = high ? "high" : "auto";
+      img.loading = "eager";
+      release(img);
+      img._ahead = settle(img);
+    } else if (high) img.fetchPriority = "high";
     return img._ahead;
   };
+  const hasBox = img => !!(img.closest(FRAME) || img).offsetWidth; // hidden slots (the member card on a phone) wait
+  const onScreen = img => {
+    const r = (img.closest(FRAME) || img).getBoundingClientRect();
+    return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+  };
+
+  window.hmHold?.stop();
+  $$("img[data-photo]").forEach(img => {
+    if (!photoUrl(img.dataset.photo)) return;
+    img.classList.remove("stand");
+    img.closest("figure")?.classList.add("has-photo");
+  });
+  const mapEl = $("#map"), mapPhoto = $("#mapPhoto");
+  if (photoUrl(mapEl.dataset.photo)) {
+    mapPhoto.innerHTML = picture(photoUrl(mapEl.dataset.photo), `alt="" loading="lazy" style="transform:none"`, mapPhoto.offsetWidth || 700, 1);
+    window.hmHold?.hold($("img", mapPhoto));
+    mapEl.classList.add("has-photo");
+    // the walking routes follow the paths drawn in the illustration instead of the sketch
+    mapEl.querySelectorAll(".route").forEach(r => r.setAttribute("d", r.dataset.pd));
+  }
+
+  // while the hero arrives: only what is on screen or about to be
+  const early = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { early.unobserve(e.target); fetchNow(e.target, onScreen(e.target)); }
+  }), { rootMargin: "25% 0px" });
+  $$("img[loading='lazy']").forEach(img => early.observe(img));
+
   function startAhead() {
+    early.disconnect();
     const lazy = $$("img[loading='lazy']");
     const nearIO = new IntersectionObserver(es => es.forEach(e => {
-      if (e.isIntersecting) { nearIO.unobserve(e.target); fetchNow(e.target); }
-    }), { rootMargin: "200% 0px" });
+      if (e.isIntersecting) { nearIO.unobserve(e.target); fetchNow(e.target, onScreen(e.target)); }
+    }), { rootMargin: "200% 100%" });
     lazy.forEach(img => nearIO.observe(img));
-    if (slowNet) return;
-    lazy.forEach(img => aheadJobs.push({ el: img, run: () => fetchNow(img) }));
+    if (lean) return;
+    lazy.forEach(img => aheadJobs.push({ el: img, run: () => (hasBox(img) ? fetchNow(img) : Promise.resolve()) }));
     // the hero keeps the main thread busy every frame, so idle time is only waited for once, to start;
     // after that the network sets the pace and each finished photo starts the next one
     const idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 400 }) : f => setTimeout(f, 50);
@@ -80,23 +160,40 @@
       const queue = aheadJobs
         .map(j => { const r = j.el.getBoundingClientRect(); return { run: j.run, d: Math.abs(r.top + r.height / 2 - mid) + (j.later || 0) * innerHeight }; })
         .sort((a, b) => a.d - b.d);
-      const next = () => { const j = queue.shift(); if (j) j.run().then(next, next); };
-      for (let k = 0; k < 3; k++) next();
+      let left = queue.length, n = 0;
+      const next = () => { const j = queue.shift(); if (j) j.run().then(next, next).finally(() => { if (--left === 0) sharpen(); }); };
+      for (; n < 3; n++) next();
+      if (!queue.length && !left) sharpen();
     };
     if (document.readyState === "complete") idle(go); else addEventListener("load", () => idle(go), { once: true });
   }
   heroReady.then(startAhead);
-  $$("img[data-photo]").forEach(img => {
-    if (!photoUrl(img.dataset.photo)) return;
-    img.classList.remove("stand");
-    img.closest("figure")?.classList.add("has-photo");
-  });
-  const mapEl = $("#map");
-  if (photoUrl(mapEl.dataset.photo)) {
-    $("#mapPhoto").innerHTML = picture(photoUrl(mapEl.dataset.photo), `alt="" loading="lazy" style="transform:none"`);
-    mapEl.classList.add("has-photo");
-    // the walking routes follow the paths drawn in the illustration instead of the sketch
-    mapEl.querySelectorAll(".route").forEach(r => r.setAttribute("d", r.dataset.pd));
+  // returning visitors: pictures come from the browser's own store without asking the server first (sw.js);
+  // only on the real site (https or localhost), never inside a preview frame
+  addEventListener("load", () => {
+    try {
+      if ("serviceWorker" in navigator && window.top === window && (location.protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)))
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+    } catch (e) {}
+  }, { once: true });
+
+  // slow link, every photo in at 1x: now sharpen them, nearest first, one at a time, waiting only for those
+  // whose sharper size really is a different file
+  const sharpeners = []; // extra jobs (the month cards that are not on the page yet)
+  async function sharpen() {
+    if (dprCap >= 2 || lean || DPR <= 1) return;
+    dprCap = 2;
+    const pick = (img, s) => { const ws = widthsOf(img.currentSrc.replace(/-\d+\.\w+$/, "")) || []; const need = parseFloat(s) * DPR; return ws.find(w => w >= need) || ws[ws.length - 1]; };
+    const mid = innerHeight / 2;
+    const list = [...managed].filter(img => img.currentSrc && hasBox(img))
+      .map(img => { const r = img.getBoundingClientRect(); return { img, d: Math.abs(r.top + r.height / 2 - mid) }; })
+      .sort((a, b) => a.d - b.d);
+    for (const { img } of list) {
+      const was = +((img.currentSrc.match(/-(\d+)\.\w+$/) || [])[1]);
+      setSizes(img);
+      if (pick(img, img.sizes) !== was) await Promise.race([new Promise(r => img.addEventListener("load", r, { once: true })), new Promise(r => setTimeout(r, 15000))]);
+    }
+    for (const job of sharpeners) await job();
   }
   // ?chips shows every slot's label at once, for whoever is generating the photos
   if (/[?&]chips\b/.test(location.search)) root.classList.add("show-chips");
@@ -275,9 +372,16 @@
   }
   const tryLift = () => { setLoad(0.25 + (fontsOk ? 0.35 : 0) + (picsOk ? 0.4 : 0)); if (fontsOk && picsOk) lift(); };
   const garden = $("#garden");
-  if (garden.classList.contains("ready")) { picsOk = true; heroGo(); }
-  else new MutationObserver(() => { if (garden.classList.contains("ready")) { picsOk = true; heroGo(); tryLift(); } }).observe(garden, { attributes: true, attributeFilter: ["class"] });
-  setTimeout(() => { picsOk = true; heroGo(); tryLift(); }, 2600); // never hold the page for slow pictures
+  // the curtain waits for the bare branch to be painted (the moss fades in over it when its pictures follow);
+  // the other photos wait for the whole hero, or 8 seconds at most
+  const bareImg = $("#bareImg");
+  const barePainted = () => { if (!picsOk) { picsOk = true; tryLift(); } };
+  if (bareImg.complete && bareImg.naturalWidth) picsOk = true;
+  else { bareImg.addEventListener("load", barePainted); bareImg.addEventListener("error", barePainted); }
+  if (garden.classList.contains("ready")) heroGo();
+  else new MutationObserver(() => { if (garden.classList.contains("ready")) heroGo(); }).observe(garden, { attributes: true, attributeFilter: ["class"] });
+  setTimeout(heroGo, 8000);
+  setTimeout(barePainted, 2600); // never hold the page for slow pictures
   (document.fonts?.ready || Promise.resolve()).then(() => {
     splitAll(); root.classList.add("ready");
     fontsOk = true;
@@ -287,7 +391,7 @@
   let lastW = innerWidth, rsT = 0;
   addEventListener("resize", () => {
     clearTimeout(rsT);
-    rsT = setTimeout(() => { if (innerWidth !== lastW) { lastW = innerWidth; splitAll(); } layoutAll(); }, 160);
+    rsT = setTimeout(() => { if (innerWidth !== lastW) { lastW = innerWidth; splitAll(); managed.forEach(setSizes); } layoutAll(); }, 160);
   });
 
   /* ---------------- scrambled data labels ---------------- */
@@ -392,16 +496,16 @@
 
   // photos go in only for the cards about to be seen, once the line is near the screen
   let near = false;
-  const saveData = (() => { const c = navigator.connection || {}; return !!c.saveData || /2g/.test(c.effectiveType || ""); })();
   function load(c, i) {
     if (c.loaded) return;
     c.loaded = true;
     const [, , , need, stand, tone, , , file] = MONTHS[i];
     const real = photoUrl(file);
     const alt = (real ? "" : "Photo to come: ") + need.charAt(0).toUpperCase() + need.slice(1);
-    c.face.insertAdjacentHTML("afterbegin", real ? picture(real, 'draggable="false"') : `<img class="stand" src="assets/stand/${stand}" style="--tone:${tone}" draggable="false">`);
+    c.face.insertAdjacentHTML("afterbegin", real ? picture(real, 'draggable="false"', cw) : `<img class="stand" src="assets/stand/${stand}" style="--tone:${tone}" draggable="false">`);
     const img = $("img", c.face);
     img.alt = alt;
+    if (real) managed.add(img);
     const ok = () => img.classList.add("ok");
     if (img.complete && img.naturalWidth) ok(); else { img.addEventListener("load", ok, { once: true }); img.addEventListener("error", ok, { once: true }); }
   }
@@ -430,7 +534,7 @@
       const s = a <= 1 ? 1 - (1 - SIDE) * a : Math.max(0.5, SIDE - 0.06 * (a - 1));
       // cards wholly past the edge of the screen are not drawn at all (on a phone that is all but three)
       const far = a > 4.2 || (xAt(a) - cw * s * 0.5) * 1500 / (1540 + a * 70) > halfW + 40; // 1500: the stage perspective
-      if (near && (a < 3.5 || !saveData && a < 4.2)) load(c, i);
+      if (near && (a < 3.5 || !lean && a < 4.2)) load(c, i);
       c.li.classList.toggle("far", far);
       if (far) return;
       const x = sg * xAt(a), z = -a * 70 - near1 * 40, ry = -sg * near1 * 14 - sg * Math.max(0, a - 1) * 4;
@@ -612,14 +716,22 @@
     obs.disconnect();
     near = true; render();
   }, { rootMargin: "200% 0px" });
-  heroReady.then(() => nearIO.observe(stage));
+  // a line already on screen (the page opened at #seasons) does not wait for the hero
+  const earlyIO = new IntersectionObserver(([e], obs) => {
+    if (!e.isIntersecting) return;
+    obs.disconnect(); nearIO.disconnect();
+    near = true; render();
+  }, { rootMargin: "25% 0px" });
+  earlyIO.observe(stage);
+  heroReady.then(() => { earlyIO.disconnect(); if (!near) nearIO.observe(stage); });
   // the rest of the year is fetched in the background with the other photos, nearest month first; they are only
   // seen after a few turns of the line, so they wait behind the photos in the next couple of sections
+  // (on a slow link they come at 1x first, and again sharp once everything else has been sharpened)
   const fromNow = i => Math.min(wrapN(i - now), wrapN(now - i));
-  MONTHS.map((m, i) => i).sort((a, b) => fromNow(a) - fromNow(b)).forEach(i => {
-    const real = photoUrl(MONTHS[i][8]);
-    if (real) aheadJobs.push({ el: stage, run: () => warm(real), later: 2 });
-  });
+  const byNear = MONTHS.map((m, i) => i).sort((a, b) => fromNow(a) - fromNow(b)).filter(i => photoUrl(MONTHS[i][8]));
+  const warmCard = i => (cards[i].loaded ? Promise.resolve() : warm(photoUrl(MONTHS[i][8]), cw));
+  byNear.forEach(i => aheadJobs.push({ el: stage, run: () => warmCard(i), later: 2 }));
+  sharpeners.push(async () => { for (const i of byNear) await warmCard(i); });
   if (!reduce) when(mcEl, () => { pos = target - 2.6; render(); kick(); });
   }
 
@@ -669,7 +781,7 @@
     s.W = W;
     s.svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     s.svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
-    s.svg.innerHTML = "";
+    s.svg.innerHTML = ""; s._off = null;
     const amp = Math.min(16, W / 60);
     const yAt = x => mid + Math.sin((x / 210) * Math.PI) * amp + Math.sin(x / 47) * 2.5;
     let d = `M0 ${yAt(0).toFixed(1)}`;
@@ -878,20 +990,25 @@
     const M = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
     $("#mqWeek").textContent = `WEEK ${wk} · ${mon.getDate()} ${M[mon.getMonth()]} – ${sun.getDate()} ${M[sun.getMonth()]}`;
   }
-  let mqOn = false, mqX = 0, mqV = 0, mqDir = 1, mqPrev = performance.now(), mqY = scrollY;
-  new IntersectionObserver(([e]) => { mqOn = e.isIntersecting; if (mqOn && !reduce) { mqPrev = performance.now(); requestAnimationFrame(mqFrame); } }).observe(mq);
+  // the loop never measures anything: the track's width comes from a ResizeObserver and the scroll position from
+  // the scroll frame loop (onFrame), so it cannot force a style or layout pass in the middle of a frame
+  let mqOn = false, mqX = 0, mqV = 0, mqDir = 1, mqPrev = performance.now(), mqY = scrollY, mqSY = mqY, mqW = 1, mqSkew = "", mqRaf = 0;
+  new ResizeObserver(([e]) => { mqW = e.target.offsetWidth || 1; }).observe(mqTrack.firstElementChild);
+  new IntersectionObserver(([e]) => { mqOn = e.isIntersecting; if (mqOn && !reduce && !mqRaf) { mqPrev = performance.now(); mqRaf = requestAnimationFrame(mqFrame); } }).observe(mq);
   function mqFrame(t) {
+    mqRaf = 0;
     if (!mqOn) return;
     const dt = Math.min(0.05, (t - mqPrev) / 1000); mqPrev = t;
-    const dy = scrollY - mqY; mqY = scrollY;
+    const dy = mqSY - mqY; mqY = mqSY;
     if (Math.abs(dy) > 0.5) mqDir = dy > 0 ? 1 : -1;
     mqV += (dy / Math.max(dt, 0.001) - mqV) * 0.12;
-    const w = mqTrack.firstElementChild.offsetWidth || 1;
+    const w = mqW;
     mqX -= (42 + Math.min(900, Math.abs(mqV) * 0.5)) * dt * mqDir;
     mqX = ((mqX % w) - w) % w;
     mqTrack.style.transform = `translate3d(${mqX.toFixed(1)}px,0,0)`;
-    mqTrack.style.setProperty("--skew", clamp(-mqV * 0.004, -7, 7).toFixed(2) + "deg");
-    requestAnimationFrame(mqFrame);
+    const skew = clamp(-mqV * 0.004, -7, 7).toFixed(2);
+    if (skew !== mqSkew) { mqSkew = skew; mqTrack.style.setProperty("--skew", skew + "deg"); }
+    mqRaf = requestAnimationFrame(mqFrame);
   }
 
   /* ---------------- footer curtain ---------------- */
@@ -944,6 +1061,7 @@
   function onFrame() {
     ticking = false;
     const y = scrollY, vh = innerHeight;
+    mqSY = y;
     // every box this frame needs is measured first, before anything is written, so the browser lays the page
     // out once per frame instead of once per effect (that back and forth is what made phones stutter)
     const rect = el => el.getBoundingClientRect();
@@ -1014,9 +1132,12 @@
       const r = stemR[i];
       if (r.bottom < -40 || r.top > vh + 40) return;
       const p = clamp((vh * 0.96 - r.top) / (vh * 0.62));
-      s.path.style.strokeDashoffset = (s.len * (1 - p)).toFixed(1);
-      s.leaves.forEach(l => l.el.style.setProperty("--s", easeOut(clamp((p - l.f) / 0.07)).toFixed(3)));
-      s.buds.forEach(b => b.el.style.setProperty("--b", easeOut(clamp((p - b.f) / 0.12)).toFixed(3)));
+      const off = (s.len * (1 - p)).toFixed(1);
+      if (off === s._off) return; // a stem that has finished drawing (or not started) is left alone
+      s._off = off;
+      s.path.style.strokeDashoffset = off;
+      s.leaves.forEach(l => { const v = easeOut(clamp((p - l.f) / 0.07)).toFixed(3); if (v !== l._v) { l._v = v; l.el.style.setProperty("--s", v); } });
+      s.buds.forEach(b => { const v = easeOut(clamp((p - b.f) / 0.12)).toFixed(3); if (v !== b._v) { b._v = v; b.el.style.setProperty("--b", v); } });
     });
 
     // membership: the dark band rises with a dome that flattens as it arrives
@@ -1198,7 +1319,9 @@
       try { history.replaceState(history.state, "", want ? "#" + want : location.pathname + location.search); } catch (e) {}
     }
   };
-  const onSpy = () => { if (!sraf) sraf = requestAnimationFrame(spy); };
+  // checked a few times a second between frames, where the page is already laid out, rather than inside a frame
+  // after the scroll effects have written their styles (which made each check lay the page out again)
+  const onSpy = () => { if (!sraf) sraf = setTimeout(spy, 90); };
   new ResizeObserver(onSpy).observe(document.body);
   addEventListener("scroll", onSpy, { passive: true });
   addEventListener("resize", onSpy);

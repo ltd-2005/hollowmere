@@ -29,7 +29,7 @@ jobs:
       - name: Gather the site
         run: |
           mkdir _site
-          cp index.html favicon.ico favicon.svg apple-touch-icon.png icon-192.png icon-512.png site.webmanifest _site/
+          cp index.html sw.js favicon.ico favicon.svg apple-touch-icon.png icon-192.png icon-512.png site.webmanifest _site/
           cp -r assets _site/
           touch _site/.nojekyll
           # Every local path in the page must be relative, or it breaks under /hollowmere/.
