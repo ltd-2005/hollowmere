@@ -21,7 +21,10 @@
     const r = hero.getBoundingClientRect();
     // the picture holds about 1.6 of its pixels per CSS pixel across a phone's portrait slice, so drawing at more
     // than 1.5x there only costs the GPU work it cannot show
-    dpr = Math.min(coarse ? 1.5 : 2, window.devicePixelRatio || 1);
+    // (on a desktop too: a 1440x900 window shows the picture at about 1.5 of its pixels per CSS pixel, a wider
+    // one at less, so the canvas never renders finer than the picture it reads)
+    const srcDensity = 1 / Math.max(r.width / IW, r.height / IH);
+    dpr = Math.min(coarse ? 1.5 : 2, window.devicePixelRatio || 1, Math.max(1, Math.ceil(srcDensity * 4) / 4));
     W = Math.max(1, Math.round(r.width * dpr)); H = Math.max(1, Math.round(r.height * dpr));
     canvas.width = W; canvas.height = H;
     // portrait screens see a narrow slice; lean it toward the long run of branch with the fork in view
@@ -285,23 +288,38 @@
 
   // ---------- boot ----------
   const load = src => new Promise((res, rej) => { const i = new Image(); i.decoding = "async"; i.onload = () => res(i); i.onerror = rej; i.src = src; });
-  // day pictures in light mode, night pictures in dark mode
+  // day pictures in light mode, night pictures in dark mode; the two photos come as AVIF where the browser reads
+  // it (a third smaller at the same measured quality), the mask is data and stays lossless WebP
   const SETS = {
-    day: ["assets/bare.webp", "assets/mossy.webp", "assets/mask.webp"],
-    night: ["assets/night-bare.webp", "assets/night-mossy.webp", "assets/night-mask.webp"],
+    day: ["assets/bare", "assets/mossy", "assets/mask.webp"],
+    night: ["assets/night-bare", "assets/night-mossy", "assets/night-mask.webp"],
   };
+  const avifOK = new Promise(res => {
+    const t = new Image();
+    t.onload = () => res(t.width > 0); t.onerror = () => res(false);
+    t.src = "data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAIQAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAAAQAAAAEAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAKW1kYXQSAAoIGAAGiAhoNCAyExlHh4Yhh5555oAAAJBAyRxhQr4=";
+  });
+  let ext = ".webp";
+  const urls = name => SETS[name].map((u, i) => (i < 2 ? u + ext : u));
   const darkMQ = matchMedia("(prefers-color-scheme: dark)");
   const isDark = () => {
     const t = document.documentElement.getAttribute("data-theme");
     return t ? t === "dark" : darkMQ.matches;
   };
+  // the bare branch first: it is the first screen. The moss and the mask only start once it is in, so on a slow
+  // link it is not sharing the bandwidth with pictures that only matter once someone touches the branch
   const cache = {};
-  const loadSet = name => cache[name] || (cache[name] = Promise.all(SETS[name].map(load)));
+  const loadSet = name => cache[name] || (cache[name] = load(urls(name)[0]).then(b => Promise.all([b, load(urls(name)[1]), load(urls(name)[2])])));
   let current = isDark() ? "night" : "day";
-  // the page picks the night picture by the system setting before this runs; from here the theme toggle decides
-  bareImg.closest("picture")?.querySelector("source")?.remove();
-  bareImg.src = SETS[current][0];
-  loadSet(current).then(([b, m, k]) => {
+  // the page picks the picture by the system setting before this runs; from here the theme toggle decides.
+  // Setting the same address the <picture> already chose costs nothing; a different one (a theme saved on an
+  // earlier visit that differs from the system's) replaces it
+  avifOK.then(a => {
+    ext = a ? ".avif" : ".webp";
+    bareImg.closest("picture")?.querySelectorAll("source").forEach(x => x.remove());
+    bareImg.src = urls(current)[0];
+    return loadSet(current);
+  }).then(([b, m, k]) => {
     let useGL = false;
     try { gl = null; useGL = initGL(b, m, k); } catch (err) { console.warn(err); gl = null; useGL = false; }
     if (!useGL) { ctx = canvas.getContext("2d"); mossImg2d = m; }
@@ -322,7 +340,7 @@
       current = want;
       loadSet(want).then(([nb, nm, nk]) => {
         if (current !== want) return;
-        bareImg.src = SETS[want][0];
+        bareImg.src = urls(want)[0];
         if (useGL) uploadSet(nb, nm, nk); else mossImg2d = nm;
         if (reduce) still();
       }).catch(() => {});
@@ -331,18 +349,27 @@
     new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     if (reduce) { hint.hidden = true; still(); return; }
 
-    // stop drawing while the hero is scrolled out of view
-    let onScreen = true;
-    new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; }).observe(hero);
-    let prev = performance.now();
+    // the loop stops while the hero is scrolled out of view or the tab is hidden, and starts again on return
+    let onScreen = true, raf = 0, prev = 0, odd = false;
+    const run = () => { if (!raf && onScreen && !document.hidden) { prev = performance.now(); raf = requestAnimationFrame(frame); } };
+    new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; run(); }).observe(hero);
+    document.addEventListener("visibilitychange", run);
     function frame(now) {
+      raf = 0;
+      if (!onScreen || document.hidden) return;
       const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
-      if (!onScreen) { requestAnimationFrame(frame); return; }
       let c = pointer;
       if (!c && coarse && now - lastInput > 2500) c = wanderer(now);
-      if (useGL) { stepField(dt, c); drawGL(now); } else draw2D(dt, c);
-      requestAnimationFrame(frame);
+      if (useGL) {
+        // nothing grown and nobody near: the field is all zero, so it needs no update, and the only thing that
+        // moves is the slow dew shimmer (a two-second cycle), which is drawn every other frame
+        const idle = !c && !box && dirty[1] < dirty[0];
+        if (idle) prevC = null; else stepField(dt, c);
+        odd = !odd;
+        if (!idle || odd) drawGL(now);
+      } else draw2D(dt, c);
+      raf = requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame);
+    run();
   }).catch(() => { /* pictures failed to load: the bare branch stays as a still background */ });
 })();

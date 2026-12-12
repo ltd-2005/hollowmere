@@ -79,9 +79,9 @@
 
   function paintBud(b) {
     const o = b.o, st = b.el.style, closed = b.spot.dot ? 0.42 : 0;
-    st.setProperty("--s", (closed + (1 - closed) * o).toFixed(3));
-    st.setProperty("--cs", (b.spot.dot ? 1 : smooth(0.15, 0.7, o)).toFixed(3));
-    st.setProperty("--tw", (b.spin - (1 - o) * 55).toFixed(1) + "deg");
+    const sv = (closed + (1 - closed) * o).toFixed(3), tw = (b.spin - (1 - o) * 55).toFixed(1);
+    if (sv !== b._s) { b._s = sv; st.setProperty("--s", sv); st.setProperty("--cs", (b.spot.dot ? 1 : smooth(0.15, 0.7, o)).toFixed(3)); }
+    if (tw !== b._tw) { b._tw = tw; st.setProperty("--tw", tw + "deg"); }
   }
 
   /* ---------- wake up after the entrance ---------- */
@@ -160,6 +160,7 @@
 
   function frame(now) {
     raf = 0;
+    if (!onScreen) return; // scrolled away: the observer starts it again on the way back
     const dt = Math.min(0.05, (now - prevT) / 1000); prevT = now;
     const hr = h1.getBoundingClientRect();
     if (ptr && now - lastMove > (fine ? 6000 : 2500)) ptr = null;
@@ -179,11 +180,16 @@
       ch.p += (target - ch.p) * k;
       ch.lean += (lean - ch.lean) * (1 - Math.exp(-dt / 0.16));
       if (Math.abs(target - ch.p) > 0.002 || Math.abs(lean - ch.lean) > 0.02) busy = true;
-      const st = ch.el.style;
-      st.setProperty("--p", ch.p.toFixed(3));
-      st.setProperty("--lift", (-0.07 * ch.p).toFixed(4) + "em");
-      st.setProperty("--swell", (1 + 0.09 * ch.p).toFixed(4));
-      st.setProperty("--lean", ch.lean.toFixed(2) + "deg");
+      // a letter at rest is not restyled: only values that changed are written
+      const p = ch.p.toFixed(3), ln = ch.lean.toFixed(2);
+      if (p !== ch._p) {
+        ch._p = p;
+        const st = ch.el.style;
+        st.setProperty("--p", p);
+        st.setProperty("--lift", (-0.07 * ch.p).toFixed(4) + "em");
+        st.setProperty("--swell", (1 + 0.09 * ch.p).toFixed(4));
+      }
+      if (ln !== ch._ln) { ch._ln = ln; ch.el.style.setProperty("--lean", ln + "deg"); }
     });
 
     buds.forEach(b => {

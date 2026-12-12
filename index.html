@@ -10,13 +10,12 @@
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#16170f">
 <meta name="description" content="A woodland garden you can visit every day of the year.">
-<!-- the hero pictures gate the opening curtain, so start fetching them before anything else -->
-<link rel="preload" as="image" href="assets/bare.webp" type="image/webp" fetchpriority="high" media="(prefers-color-scheme: light)">
-<link rel="preload" as="image" href="assets/mossy.webp" type="image/webp" media="(prefers-color-scheme: light)">
-<link rel="preload" as="image" href="assets/night-bare.webp" type="image/webp" fetchpriority="high" media="(prefers-color-scheme: dark)">
-<link rel="preload" as="image" href="assets/night-mossy.webp" type="image/webp" media="(prefers-color-scheme: dark)">
-<link rel="preload" as="image" href="assets/mask.webp" type="image/webp" media="(prefers-color-scheme: light)">
-<link rel="preload" as="image" href="assets/night-mask.webp" type="image/webp" media="(prefers-color-scheme: dark)">
+<!-- the first screen is the bare branch: fetch it before anything else, in AVIF (a third smaller than the WebP at the
+     same measured quality). The moss pictures and the mask follow once it is in (hero.js), and every photo below the
+     fold waits for the hero (site.js), so on a slow link nothing shares its bandwidth. Browsers without AVIF skip
+     these and take the WebP named in the <picture>. -->
+<link rel="preload" as="image" href="assets/bare.avif" type="image/avif" fetchpriority="high" media="(prefers-color-scheme: light)">
+<link rel="preload" as="image" href="assets/night-bare.avif" type="image/avif" fetchpriority="high" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,400;12..96,500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -27,6 +26,29 @@
     try { var t = localStorage.getItem("hm-theme"); if (t === "dark" || t === "light") r.setAttribute("data-theme", t); } catch (e) {}
     // if the motion script never runs, show the text anyway
     setTimeout(function () { r.classList.add("ready"); }, 2500);
+  })();
+</script>
+<script>
+  // Photos below the first screen are held back as the page is parsed: their srcset/src move into data-hold-*
+  // attributes, so the browser's own lazy loading (which starts 1250-2500px ahead) cannot start them while the
+  // hero is still arriving. site.js lets each one go when its turn comes: at once if it is on screen or about to
+  // be, otherwise once the hero is in. Without script nothing is held.
+  (function () {
+    var H = "data-hold-srcset", HS = "data-hold-src";
+    var move = function (el, from, to) { if (el.hasAttribute(from)) { el.setAttribute(to, el.getAttribute(from)); el.removeAttribute(from); } };
+    var hold = function (img) {
+      if (img._held || img.getAttribute("loading") !== "lazy") return;
+      img._held = 1;
+      var p = img.parentNode;
+      if (p && p.tagName === "PICTURE") for (var s = p.firstElementChild; s && s !== img; s = s.nextElementSibling) move(s, "srcset", H);
+      move(img, "srcset", H); move(img, "src", HS);
+    };
+    var scan = function (n) { if (n.nodeType !== 1) return; if (n.tagName === "IMG") hold(n); else if (n.querySelectorAll) { var l = n.querySelectorAll("img[loading=lazy]"); for (var i = 0; i < l.length; i++) hold(l[i]); } };
+    var take = function (rs) { for (var i = 0; i < rs.length; i++) for (var j = 0; j < rs[i].addedNodes.length; j++) scan(rs[i].addedNodes[j]); };
+    if (!window.MutationObserver) return;
+    var mo = new MutationObserver(take);
+    mo.observe(document.documentElement, { childList: true, subtree: true });
+    window.hmHold = { hold: hold, stop: function () { take(mo.takeRecords()); mo.disconnect(); } };
   })();
 </script>
 <style>
@@ -1101,7 +1123,7 @@ body.curtain footer { position: sticky; bottom: 0; }
 
 <!-- ======== hero ======== -->
 <section class="hero" id="top" aria-label="Hollowmere Garden">
-  <picture><source srcset="assets/night-bare.webp" media="(prefers-color-scheme: dark)"><img class="bare" id="bareImg" src="assets/bare.webp" fetchpriority="high" alt="A bare tree branch against a soft, blurred woodland"></picture>
+  <picture><source type="image/avif" srcset="assets/night-bare.avif" media="(prefers-color-scheme: dark)"><source srcset="assets/night-bare.webp" media="(prefers-color-scheme: dark)"><source type="image/avif" srcset="assets/bare.avif"><img class="bare" id="bareImg" src="assets/bare.webp" fetchpriority="high" alt="A bare tree branch against a soft, blurred woodland"></picture>
   <canvas class="garden" id="garden" aria-hidden="true"></canvas>
   <div class="scrim"></div>
   <div class="hero-veil" id="heroVeil"></div>
@@ -1274,7 +1296,7 @@ body.curtain footer { position: sticky; bottom: 0; }
 <section class="interlude" aria-label="The north wall">
   <div class="interlude-stick">
     <figure class="frame" id="interludePh">
-      <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/north-wall.avif"><img src="assets/photos/north-wall.webp" data-photo="north-wall" decoding="async" alt="Moss and lichen on the north wall" loading="lazy"></picture></div>
+      <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/north-wall-800.avif 800w, assets/photos/north-wall-1280.avif 1280w, assets/photos/north-wall-1800.avif 1800w, assets/photos/north-wall-2400.avif 2400w" sizes="100vw"><img src="assets/photos/north-wall-1800.webp" srcset="assets/photos/north-wall-800.webp 800w, assets/photos/north-wall-1280.webp 1280w, assets/photos/north-wall-1800.webp 1800w, assets/photos/north-wall-2400.webp 2400w" sizes="100vw" data-photo="north-wall" decoding="async" alt="Moss and lichen on the north wall" loading="lazy"></picture></div>
     </figure>
     <div class="inter-copy">
       <p class="interlude-quote" data-fill="scrub">Ninety kinds of moss grow on <em>one wall.</em></p>
@@ -1313,7 +1335,7 @@ body.curtain footer { position: sticky; bottom: 0; }
       <div class="vfact"><b data-count>120</b><span>Parking spaces, free for ticket holders</span></div>
       <div class="gate-wrap arch-line" data-watch>
         <figure class="frame arch r-4x5 rise" style="--d:150ms">
-          <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/visit-gate.avif"><img src="assets/photos/visit-gate.webp" data-photo="visit-gate" decoding="async" alt="The iron east gate, half open, with the path behind it" loading="lazy"></picture></div>
+          <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/visit-gate-480.avif 480w, assets/photos/visit-gate-720.avif 720w, assets/photos/visit-gate-1080.avif 1080w" sizes="(max-width: 600px) 320px, 430px"><img src="assets/photos/visit-gate-720.webp" srcset="assets/photos/visit-gate-480.webp 480w, assets/photos/visit-gate-720.webp 720w, assets/photos/visit-gate-1080.webp 1080w" sizes="(max-width: 600px) 320px, 430px" data-photo="visit-gate" decoding="async" alt="The iron east gate, half open, with the path behind it" loading="lazy"></picture></div>
         </figure>
       </div>
       <svg class="links-svg" id="linksSvg" aria-hidden="true"></svg>
@@ -1392,11 +1414,11 @@ body.curtain footer { position: sticky; bottom: 0; }
     <div class="member-media">
       <div class="arch-line" data-watch>
         <figure class="frame arch r-4x5 rise">
-          <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/member-meadow.avif"><img src="assets/photos/member-meadow.webp" data-photo="member-meadow" decoding="async" alt="Mist over Long Meadow at 07:30, one walker" loading="lazy" data-par="40"></picture></div>
+          <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/member-meadow-480.avif 480w, assets/photos/member-meadow-720.avif 720w, assets/photos/member-meadow-1080.avif 1080w" sizes="(max-width: 600px) 340px, 600px"><img src="assets/photos/member-meadow-720.webp" srcset="assets/photos/member-meadow-480.webp 480w, assets/photos/member-meadow-720.webp 720w, assets/photos/member-meadow-1080.webp 1080w" sizes="(max-width: 600px) 340px, 600px" data-photo="member-meadow" decoding="async" alt="Mist over Long Meadow at 07:30, one walker" loading="lazy" data-par="40"></picture></div>
         </figure>
       </div>
       <figure class="frame r-1x1 small wipe" data-watch data-parallax="-70" style="--d:300ms">
-        <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/member-card.avif"><img src="assets/photos/member-card.webp" data-photo="member-card" decoding="async" alt="A membership card on a mossy bench" loading="lazy"></picture></div>
+        <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/member-card-480.avif 480w, assets/photos/member-card-640.avif 640w" sizes="280px"><img src="assets/photos/member-card-640.webp" srcset="assets/photos/member-card-480.webp 480w, assets/photos/member-card-640.webp 640w" sizes="280px" data-photo="member-card" decoding="async" alt="A membership card on a mossy bench" loading="lazy"></picture></div>
       </figure>
     </div>
   </div>
@@ -1415,7 +1437,7 @@ body.curtain footer { position: sticky; bottom: 0; }
     <div class="journal-grid">
       <a class="post big" href="#journal" id="leadPost">
         <figure class="frame r-3x2 wipe" data-watch>
-          <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/journal-hands-moss.avif"><img src="assets/photos/journal-hands-moss.webp" data-photo="journal-hands-moss" decoding="async" alt="A gardener's hands on a mossy stone" loading="lazy" data-par="30"></picture></div>
+          <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/journal-hands-moss-720.avif 720w, assets/photos/journal-hands-moss-1200.avif 1200w, assets/photos/journal-hands-moss-1800.avif 1800w" sizes="(max-width: 600px) 92vw, 830px"><img src="assets/photos/journal-hands-moss-1200.webp" srcset="assets/photos/journal-hands-moss-720.webp 720w, assets/photos/journal-hands-moss-1200.webp 1200w, assets/photos/journal-hands-moss-1800.webp 1800w" sizes="(max-width: 600px) 92vw, 830px" data-photo="journal-hands-moss" decoding="async" alt="A gardener's hands on a mossy stone" loading="lazy" data-par="30"></picture></div>
         </figure>
         <span class="data" data-scramble>14 NOV 2026 · 6 MIN READ</span>
         <h3 data-lines><span class="u">Why we never scrub the moss off the north wall</span></h3>
@@ -1430,7 +1452,7 @@ body.curtain footer { position: sticky; bottom: 0; }
               <p>Forty volunteers, two trowels each and a lot of soup.</p>
             </div>
             <figure class="frame r-1x1">
-              <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/journal-snowdrops.avif"><img src="assets/photos/journal-snowdrops.webp" data-photo="journal-snowdrops" decoding="async" alt="Snowdrop bulbs in a crate" loading="lazy"></picture></div>
+              <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/journal-snowdrops-240.avif 240w, assets/photos/journal-snowdrops-480.avif 480w" sizes="(max-width: 600px) 110px, 230px"><img src="assets/photos/journal-snowdrops-480.webp" srcset="assets/photos/journal-snowdrops-240.webp 240w, assets/photos/journal-snowdrops-480.webp 480w" sizes="(max-width: 600px) 110px, 230px" data-photo="journal-snowdrops" decoding="async" alt="Snowdrop bulbs in a crate" loading="lazy"></picture></div>
             </figure>
           </a>
         </li>
@@ -1442,7 +1464,7 @@ body.curtain footer { position: sticky; bottom: 0; }
               <p>What happens under the ice between November and March.</p>
             </div>
             <figure class="frame r-1x1">
-              <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/journal-ice-lilies.avif"><img src="assets/photos/journal-ice-lilies.webp" data-photo="journal-ice-lilies" decoding="async" alt="Lily pads under a skin of ice" loading="lazy"></picture></div>
+              <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/journal-ice-lilies-240.avif 240w, assets/photos/journal-ice-lilies-480.avif 480w" sizes="(max-width: 600px) 110px, 230px"><img src="assets/photos/journal-ice-lilies-480.webp" srcset="assets/photos/journal-ice-lilies-240.webp 240w, assets/photos/journal-ice-lilies-480.webp 480w" sizes="(max-width: 600px) 110px, 230px" data-photo="journal-ice-lilies" decoding="async" alt="Lily pads under a skin of ice" loading="lazy"></picture></div>
             </figure>
           </a>
         </li>
