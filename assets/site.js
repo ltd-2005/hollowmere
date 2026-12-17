@@ -226,6 +226,47 @@
   new MutationObserver(syncThemeBtn).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
   syncThemeBtn();
 
+  /* ---------------- scroll lock ----------------
+     The page behind an open menu must not scroll, but hiding overflow on <html> or <body> takes the scrollbar
+     away and the whole page jumps sideways by its width. So the scrollbar stays, and the lock stops the
+     scrolling itself: wheel, touch and keys are held, and anything that still moves the page (dragging the
+     scrollbar) is put back where it was. The menu itself may scroll if it is taller than the screen. */
+  const SCROLL_KEYS = new Set([" ", "PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"]);
+  let lockY = -1;
+  const lockBox = () => document.querySelector(".menu.open");
+  const scrollsInside = (e, dy) => {
+    const box = lockBox();
+    if (!box || !(e.target instanceof Node) || !box.contains(e.target)) return false;
+    if (box.scrollHeight <= box.clientHeight + 1) return false;
+    return dy > 0 ? box.scrollTop + box.clientHeight < box.scrollHeight - 1 : dy < 0 ? box.scrollTop > 0 : true;
+  };
+  let touchY = 0;
+  const holdWheel = e => { if (!scrollsInside(e, e.deltaY)) e.preventDefault(); };
+  const holdTouchStart = e => { touchY = e.touches[0]?.clientY || 0; };
+  const holdTouch = e => {
+    const y = e.touches[0]?.clientY || 0, dy = touchY - y; touchY = y;
+    if (e.cancelable && !scrollsInside(e, dy)) e.preventDefault();
+  };
+  const holdKeys = e => {
+    if (!SCROLL_KEYS.has(e.key)) return;
+    const t = e.target;
+    if (t instanceof Element && t.closest("input, textarea, select, [contenteditable]")) return;
+    if (e.key === " " && t instanceof Element && t.closest("button")) return; // Space still presses buttons
+    e.preventDefault();
+  };
+  const holdPlace = () => { if (lockY >= 0 && Math.abs(scrollY - lockY) > 0.5) scrollTo({ top: lockY, behavior: "instant" }); };
+  function lockScroll(on) {
+    if (on === lockY >= 0) return;
+    const m = on ? addEventListener : removeEventListener;
+    lockY = on ? scrollY : -1;
+    root.classList.toggle("scroll-locked", on);
+    m("wheel", holdWheel, { passive: false, capture: true });
+    m("touchstart", holdTouchStart, { passive: true, capture: true });
+    m("touchmove", holdTouch, { passive: false, capture: true });
+    m("keydown", holdKeys, true);
+    m("scroll", holdPlace, { passive: true });
+  }
+
   /* ---------------- menu ---------------- */
   const menu = $("#menu");
   const menuBtn = $("#menuBtn");
@@ -236,14 +277,14 @@
     menu.style.setProperty("--my", r.top + r.height / 2 + "px");
     menu.classList.add("open");
     menuBtn.setAttribute("aria-expanded", "true");
-    document.body.style.overflow = "hidden";
+    lockScroll(true);
     setTimeout(() => menu.querySelector("nav a")?.focus({ preventScroll: true }), 80);
   }
   function closeMenu(returnFocus = true) {
     if (!menu.classList.contains("open")) return;
     menu.classList.remove("open");
     menuBtn.setAttribute("aria-expanded", "false");
-    document.body.style.overflow = "";
+    lockScroll(false);
     if (returnFocus) menuBtn.focus({ preventScroll: true });
   }
   menuBtn.addEventListener("click", openMenu);
@@ -600,16 +641,46 @@
 
   // the details under the line: slide and fade in, then a highlight runs through the name letter by letter
   const mcNum = $("#mcNum"), mcMonth = $("#mcMonth"), mcNow = $("#mcNow"), mcWhat = $("#mcWhat"), mcWhere = $("#mcWhere"), mcLine = $("#mcLine");
+  function fillDetail(d, i) {
+    const [m, what, where, , , , full, line] = MONTHS[i];
+    d.num.textContent = `${pad2(i)} / ${N}`;
+    d.month.textContent = full.toUpperCase();
+    d.now.hidden = i !== now;
+    d.what.innerHTML = [...what].map((ch, c) => ch === " " ? " " : `<span class="lt" aria-hidden="true" style="--c:${c}">${ch}</span>`).join("");
+    d.where.textContent = where;
+    d.line.textContent = line;
+  }
+  const liveDetail = { kicker: $(".mc-kicker", detail), num: mcNum, month: mcMonth, now: mcNow, what: mcWhat, note: $("#mcNote"), where: mcWhere, line: mcLine };
+  // the name and note under the line keep the height of the longest month, so changing month never moves
+  // anything below them (re-measured whenever the layout changes)
+  function reserveDetail() {
+    const parts = ["kicker", "what", "note"];
+    parts.forEach(k => { liveDetail[k].style.minHeight = ""; });
+    const host = getComputedStyle(detail).display === "contents" ? detail.parentElement : detail;
+    const hs = getComputedStyle(host);
+    const avail = host.clientWidth - parseFloat(hs.paddingLeft) - parseFloat(hs.paddingRight);
+    const phone = host !== detail; // on phones the kicker sits between the arrows, in the middle column
+    const kickerW = phone ? parseFloat(hs.gridTemplateColumns.split(" ")[1]) || avail : avail;
+    const probe = {};
+    parts.forEach(k => {
+      const c = liveDetail[k].cloneNode(true);
+      c.querySelectorAll("[id]").forEach(n => n.removeAttribute("id")); c.removeAttribute("id");
+      c.setAttribute("aria-hidden", "true");
+      c.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;animation:none;min-height:0;width:${k === "kicker" ? kickerW : avail}px`;
+      host.appendChild(c); probe[k] = c;
+    });
+    Object.assign(probe, { num: probe.kicker.children[0], month: probe.kicker.children[2], now: probe.kicker.children[3], where: probe.note.children[0], line: probe.note.children[1] });
+    const tall = { kicker: 0, what: 0, note: 0 };
+    MONTHS.forEach((_, i) => {
+      fillDetail(probe, i);
+      parts.forEach(k => { tall[k] = Math.max(tall[k], probe[k].getBoundingClientRect().height); });
+    });
+    parts.forEach(k => { probe[k].remove(); liveDetail[k].style.minHeight = Math.ceil(tall[k]) + "px"; });
+  }
   function showDetail(i) {
     shown = i;
-    const [m, what, where, , , , full, line] = MONTHS[i];
-    mcNum.textContent = `${pad2(i)} / ${N}`;
-    mcMonth.textContent = full.toUpperCase();
-    mcNow.hidden = i !== now;
-    mcWhat.setAttribute("aria-label", what);
-    mcWhat.innerHTML = [...what].map((ch, c) => ch === " " ? " " : `<span class="lt" aria-hidden="true" style="--c:${c}">${ch}</span>`).join("");
-    mcWhere.textContent = where;
-    mcLine.textContent = line;
+    fillDetail(liveDetail, i);
+    mcWhat.setAttribute("aria-label", MONTHS[i][1]);
     detail.classList.remove("play");
     void detail.offsetWidth;
     detail.classList.add("play");
@@ -753,6 +824,13 @@
       if (k < 1) wraf = requestAnimationFrame(fr);
     };
     wraf = requestAnimationFrame(fr);
+  }
+  // phones fold each note away and open the picked one: every open note gets the height of the longest, and
+  // the list keeps that space while none is open yet, so picking an area never moves the page below
+  const areasEl = $("#areas"), areaNotes = areaBtns.map(b => $("p", b));
+  function sizeAreas() {
+    const h = Math.max(...areaNotes.map(p => p.scrollHeight));
+    if (h > 0) areasEl.style.setProperty("--note-h", h + "px");
   }
   function setArea(i) {
     if (i === area) return;
@@ -1030,6 +1108,8 @@
 
   function layoutAll() {
     fitGiant();
+    reserveDetail();
+    sizeAreas();
     stems.forEach(buildStem);
     buildLinks();
     footerMode();
@@ -1177,7 +1257,7 @@
     if (!isRoot) {
       const oy = getComputedStyle(el).overflowY;
       if (oy !== "auto" && oy !== "scroll" && oy !== "overlay") return false;
-    } else if (getComputedStyle(root).overflowY === "hidden" || getComputedStyle(document.body).overflowY === "hidden") return false;
+    } else if (root.classList.contains("scroll-locked") || getComputedStyle(root).overflowY === "hidden" || getComputedStyle(document.body).overflowY === "hidden") return false;
     if (el.scrollHeight <= el.clientHeight + 1) return false;
     return dir > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0;
   }
