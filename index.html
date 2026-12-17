@@ -18,7 +18,7 @@
 <link rel="preload" as="image" href="assets/night-bare.avif" type="image/avif" fetchpriority="high" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,400;12..96,500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>
   (function () {
     var r = document.documentElement;
@@ -661,20 +661,60 @@ main {
 .inter-copy .data { color: var(--moss); padding: 8px 14px; border-radius: 999px; background: rgba(var(--scrim), .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .interlude .chip { top: auto; bottom: 20px; left: auto; right: max(16px, env(safe-area-inset-right, 0px)); }
 
-/* ---------- section break: what is in flower this week ---------- */
-.mq { overflow: hidden; padding-block: clamp(40px, 6vw, 80px); border-bottom: 1px solid var(--rule); }
+/* ---------- marquees: lines of names and photo pills that drift and lean with the scroll ----------
+   The item under the pointer thickens (and turns moss) around its own centre, and every item on either side steps
+   away by half of what it gained, so the gaps stay even. Each name sits on an invisible copy of itself at the
+   resting weight, so the line never reflows: the growth and the push are both drawn, never laid out. */
+.mq {
+  --mq-w: 720;   /* the weight a name thickens to */
+  --mq-s: 1.3;   /* how much a pill grows (site.js reads this to size the push) */
+  --mq-hi: var(--moss-deep);
+  overflow: hidden; padding-block: clamp(40px, 6vw, 80px); border-bottom: 1px solid var(--rule);
+}
 .mq-head { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 22px; color: var(--ink-2); }
 .mq-head .data { color: var(--moss-deep); }
-.mq-track { display: flex; width: max-content; will-change: transform; }
-.mq ul { display: flex; list-style: none; margin: 0; padding: 0; }
+.mq-track { --push: 0px; display: flex; width: max-content; will-change: transform; }
+.mq ul { display: flex; align-items: center; list-style: none; margin: 0; padding: 0; }
 .mq li {
-  display: flex; align-items: center; gap: clamp(18px, 2vw, 30px); padding-right: clamp(18px, 2vw, 30px); white-space: nowrap;
-  font-family: var(--f-display); font-size: clamp(40px, 5.6vw, 84px); line-height: 1.1; letter-spacing: -.03em; color: var(--ink);
+  flex: none; display: flex; align-items: center; padding-inline: calc(clamp(18px, 2vw, 30px) / 2); white-space: nowrap;
+  font-family: var(--f-display); font-weight: 400; font-size: clamp(40px, 5.6vw, 84px); line-height: 1.1; letter-spacing: -.03em; color: var(--ink);
+  transform: translateX(calc(var(--push) * -1));
+  transition: transform 560ms var(--ease-out);
 }
-.mq li span { transform: skewX(var(--skew, 0deg)); display: inline-block; }
-.mq li:nth-child(even) span { color: var(--petal-deep); }
-.mq .thumb { width: 1.5em; height: .9em; border-radius: 999px; overflow: hidden; flex: none; background: var(--bark-2); }
+.mq li.on { transform: none; }
+.mq li.on ~ li, .mq ul:has(> li.on) ~ ul > li { transform: translateX(var(--push)); }
+.mq li > span { display: inline-block; transform: skewX(var(--skew, 0deg)); }
+.mq li.a { color: var(--petal-deep); }
+.mq .w { position: relative; transform: none; }
+.mq .w::before { content: attr(data-t); visibility: hidden; }
+.mq .w > span {
+  position: absolute; left: 50%; top: 0;
+  transform: translateX(-50%) skewX(var(--skew, 0deg));
+  transition: font-weight 560ms var(--ease-out), color 260ms ease;
+}
+.mq li.on .w > span { font-weight: var(--mq-w); color: var(--mq-hi); }
+.mq .w > .probe { visibility: hidden; font-weight: var(--mq-w); transition: none; }
+.mq .thumb {
+  display: block; width: 1.5em; height: .9em; border-radius: 999px; overflow: hidden; flex: none; background: var(--bark-2);
+  transition: transform 560ms var(--ease-out), box-shadow 260ms ease;
+}
 .mq .thumb img { width: 100%; height: 100%; object-fit: cover; }
+.mq li.on .thumb { transform: scale(var(--mq-s)) rotate(-4deg); box-shadow: 0 0 0 2px var(--mq-hi); }
+.mq-track.snap li, .mq-track.snap .w > span, .mq-track.snap .thumb { transition: none; }
+.mq-sm li { font-size: clamp(30px, 3.9vw, 58px); }
+.mq-top { border-top: 1px solid var(--rule); }
+.shade .mq { --mq-hi: var(--moss); border-color: var(--cream-rule); }
+.shade .mq li { color: var(--cream); }
+.shade .mq li.a { color: var(--petal); }
+.shade .mq-head { color: var(--cream-2); }
+.shade .mq-head .data { color: var(--moss); }
+.mq.bleed {
+  margin-left: calc(-1 * (max(16px, env(safe-area-inset-left, 0px)) + var(--pad)));
+  margin-right: calc(-1 * (max(16px, env(safe-area-inset-right, 0px)) + var(--pad)));
+}
+.membership .mq { margin-top: clamp(72px, 9vw, 140px); }
+.about + .mq, .journal + .mq { margin-top: calc(-1 * var(--section) / 2); }
+.mq + .seasons { padding-top: var(--section); }
 
 /* ---------- 4. visit ---------- */
 .visit { padding-block: var(--section); }
@@ -938,6 +978,7 @@ body.curtain footer { position: sticky; bottom: 0; }
   .tix .step { grid-row: 1 / 3; grid-column: 2; }
   .interlude { height: 140vh; }
   .mq li { font-size: 40px; }
+  .mq-sm li { font-size: 32px; }
 
   /* ---- phone pass: tighter rhythm, one idea per screen, long lists folded away ---- */
   :root { --section: 76px; }
@@ -1058,6 +1099,8 @@ body.curtain footer { position: sticky; bottom: 0; }
   .mc-step, .mc-step::before, .mc-step svg, .mc-index button::after, .mc-face img { transition: none; }
   .mq-track { flex-wrap: wrap; width: auto; }
   .mq ul { flex-wrap: wrap; padding-inline: 16px; }
+  .mq ul[aria-hidden] { display: none; }
+  .mq li, .mq .thumb { transition: none; }
   .js .map:not(.in) .route { opacity: 1; }
   .visit-panels > .panel { animation: none; }
   .vp-ind, .area-btn p { transition: none; }
@@ -1163,6 +1206,31 @@ body.curtain footer { position: sticky; bottom: 0; }
     </div>
   </div>
 </section>
+
+<!-- ======== through the year ======== -->
+<div class="mq mq-sm mq-top" data-dir="right" aria-label="Through the year">
+  <div class="mq-head wrap"><span class="data">THROUGH THE YEAR</span><span class="data">OPEN ALL 365 DAYS</span></div>
+  <div class="mq-track">
+    <ul>
+      <li><span>Witch hazel in January</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/witch.webp" alt="" loading="lazy"></i></li>
+      <li class="a"><span>Snowdrops in February</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/snowdrop.webp" alt="" loading="lazy"></i></li>
+      <li><span>Bluebells in April</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/bluebells.webp" alt="" loading="lazy"></i></li>
+      <li class="a"><span>Wisteria in May</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/wisteria.webp" alt="" loading="lazy"></i></li>
+      <li><span>Meadow grass in July</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/meadow.webp" alt="" loading="lazy"></i></li>
+      <li class="a"><span>Moss after the November rain</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/moss.webp" alt="" loading="lazy"></i></li>
+      <li><span>Holly berries for Christmas</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/holly.webp" alt="" loading="lazy"></i></li>
+      <li class="a"><span>Frosted seedheads</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/seed.webp" alt="" loading="lazy"></i></li>
+    </ul>
+  </div>
+</div>
 
 <!-- ======== 1. seasons ======== -->
 <section class="seasons wrap" id="seasons" aria-labelledby="seasonsTitle">
@@ -1308,14 +1376,20 @@ body.curtain footer { position: sticky; bottom: 0; }
 <!-- ======== in flower this week ======== -->
 <div class="mq" aria-label="In flower this week">
   <div class="mq-head wrap"><span class="data">IN FLOWER THIS WEEK</span><span class="data" id="mqWeek"></span></div>
-  <div class="mq-track" id="mqTrack">
+  <div class="mq-track">
     <ul>
-      <li><span>Witch hazel by the east gate</span><i class="thumb"><img src="assets/pills/witch.webp" alt="" loading="lazy"></i></li>
-      <li><span>Hellebores in the Walled Garden</span><i class="thumb"><img src="assets/pills/snowdrop.webp" alt="" loading="lazy"></i></li>
-      <li><span>Holly berries along Long Meadow</span><i class="thumb"><img src="assets/pills/holly.webp" alt="" loading="lazy"></i></li>
-      <li><span>Hair-cap moss on the north wall</span><i class="thumb"><img src="assets/pills/moss.webp" alt="" loading="lazy"></i></li>
-      <li><span>Winter box by the glasshouse door</span><i class="thumb"><img src="assets/pills/seed.webp" alt="" loading="lazy"></i></li>
-      <li><span>Cyclamen under the beeches</span><i class="thumb"><img src="assets/pills/bluebells.webp" alt="" loading="lazy"></i></li>
+      <li><span>Witch hazel by the east gate</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/witch.webp" alt="" loading="lazy"></i></li>
+      <li class="a"><span>Hellebores in the Walled Garden</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/snowdrop.webp" alt="" loading="lazy"></i></li>
+      <li><span>Holly berries along Long Meadow</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/holly.webp" alt="" loading="lazy"></i></li>
+      <li class="a"><span>Hair-cap moss on the north wall</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/moss.webp" alt="" loading="lazy"></i></li>
+      <li><span>Winter box by the glasshouse door</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/seed.webp" alt="" loading="lazy"></i></li>
+      <li class="a"><span>Cyclamen under the beeches</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/bluebells.webp" alt="" loading="lazy"></i></li>
     </ul>
   </div>
 </div>
@@ -1422,7 +1496,26 @@ body.curtain footer { position: sticky; bottom: 0; }
       </figure>
     </div>
   </div>
-  <div class="stem" data-stem aria-hidden="true" style="margin-top:clamp(64px,8vw,120px)">
+  <div class="mq mq-sm mq-top bleed" data-dir="right" aria-label="Before the gates open">
+    <div class="mq-head wrap"><span class="data">BEFORE THE GATES OPEN</span><span class="data">MEMBERS IN AT 07:30</span></div>
+    <div class="mq-track">
+      <ul>
+        <li><span>Mist on Long Meadow</span></li>
+        <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/meadow.webp" alt="" loading="lazy"></i></li>
+        <li class="a"><span>Frost on the seedheads</span></li>
+        <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/seed.webp" alt="" loading="lazy"></i></li>
+        <li><span>The first footprints</span></li>
+        <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/snowdrop.webp" alt="" loading="lazy"></i></li>
+        <li class="a"><span>Wrens on the north wall</span></li>
+        <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/moss.webp" alt="" loading="lazy"></i></li>
+        <li><span>Witch hazel in the cold</span></li>
+        <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/witch.webp" alt="" loading="lazy"></i></li>
+        <li class="a"><span>Coffee by the glasshouse</span></li>
+        <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/wisteria.webp" alt="" loading="lazy"></i></li>
+      </ul>
+    </div>
+  </div>
+  <div class="stem" data-stem aria-hidden="true" style="margin-top:clamp(40px,5vw,72px)">
     <svg viewBox="0 0 1200 120" preserveAspectRatio="none"></svg>
   </div>
 </section>
@@ -1472,6 +1565,27 @@ body.curtain footer { position: sticky; bottom: 0; }
     </div>
   </div>
 </section>
+
+<!-- ======== from the journal ======== -->
+<div class="mq mq-top" aria-label="From the potting shed">
+  <div class="mq-head wrap"><span class="data">FROM THE POTTING SHED</span><span class="data">A NEW NOTE EVERY MONTH</span></div>
+  <div class="mq-track">
+    <ul>
+      <li><span>Leaving the seedheads standing</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/seed.webp" alt="" loading="lazy"></i></li>
+      <li class="a"><span>4,000 snowdrops in a weekend</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/snowdrop.webp" alt="" loading="lazy"></i></li>
+      <li><span>The moss we never scrub</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/moss.webp" alt="" loading="lazy"></i></li>
+      <li class="a"><span>Counting bluebells in April</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/bluebells.webp" alt="" loading="lazy"></i></li>
+      <li><span>Pruning the wisteria twice</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/wisteria.webp" alt="" loading="lazy"></i></li>
+      <li class="a"><span>Why the holly stays</span></li>
+      <li class="p" aria-hidden="true"><i class="thumb"><img src="assets/pills/holly.webp" alt="" loading="lazy"></i></li>
+    </ul>
+  </div>
+</div>
 
 </main>
 

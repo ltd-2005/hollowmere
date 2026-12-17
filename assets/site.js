@@ -976,40 +976,125 @@
     input.value = "";
   });
 
-  /* ---------------- marquee: drifts on its own, speeds up and leans with the scroll ---------------- */
-  const mq = $(".mq"), mqTrack = $("#mqTrack");
+  /* ---------------- marquees: drift on their own, speed up and lean with the scroll; the item under the pointer
+     thickens around its own centre and everything either side steps away by half of what it gained ---------------- */
   {
-    const ul = $("ul", mqTrack), copy = ul.cloneNode(true);
+    const wk = $("#mqWeek");
+    if (wk) {
+      const d = new Date(), j = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+      const day = j.getUTCDay() || 7; j.setUTCDate(j.getUTCDate() + 4 - day);
+      const n = Math.ceil(((j - Date.UTC(j.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+      const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+      const M = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+      wk.textContent = `WEEK ${n} · ${mon.getDate()} ${M[mon.getMonth()]} – ${sun.getDate()} ${M[sun.getMonth()]}`;
+    }
+  }
+  // the loops never measure anything per frame: track widths come from a ResizeObserver and the scroll position
+  // from the scroll frame loop (onFrame), so a marquee cannot force a layout pass mid-frame. The only reads are a
+  // hit test while a mouse is over a line, done before the frame writes, and one width probe per item, once.
+  let mqSY = scrollY;
+  $$(".mq").forEach(mq => {
+    const track = $(".mq-track", mq), ul = $("ul", track);
+    // each name sits on an invisible copy of itself at the resting weight, so thickening never reflows the line
+    $$("li > span", ul).forEach(sp => {
+      const t = sp.textContent;
+      sp.className = "w"; sp.dataset.t = t;
+      sp.textContent = ""; sp.appendChild(document.createElement("span")).textContent = t;
+    });
+    const copy = ul.cloneNode(true);
     copy.setAttribute("aria-hidden", "true");
-    mqTrack.appendChild(copy);
-    const d = new Date(), j = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-    const day = j.getUTCDay() || 7; j.setUTCDate(j.getUTCDate() + 4 - day);
-    const wk = Math.ceil(((j - Date.UTC(j.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
-    const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
-    const M = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-    $("#mqWeek").textContent = `WEEK ${wk} · ${mon.getDate()} ${M[mon.getMonth()]} – ${sun.getDate()} ${M[sun.getMonth()]}`;
-  }
-  // the loop never measures anything: the track's width comes from a ResizeObserver and the scroll position from
-  // the scroll frame loop (onFrame), so it cannot force a style or layout pass in the middle of a frame
-  let mqOn = false, mqX = 0, mqV = 0, mqDir = 1, mqPrev = performance.now(), mqY = scrollY, mqSY = mqY, mqW = 1, mqSkew = "", mqRaf = 0;
-  new ResizeObserver(([e]) => { mqW = e.target.offsetWidth || 1; }).observe(mqTrack.firstElementChild);
-  new IntersectionObserver(([e]) => { mqOn = e.isIntersecting; if (mqOn && !reduce && !mqRaf) { mqPrev = performance.now(); mqRaf = requestAnimationFrame(mqFrame); } }).observe(mq);
-  function mqFrame(t) {
-    mqRaf = 0;
-    if (!mqOn) return;
-    const dt = Math.min(0.05, (t - mqPrev) / 1000); mqPrev = t;
-    const dy = mqSY - mqY; mqY = mqSY;
-    if (Math.abs(dy) > 0.5) mqDir = dy > 0 ? 1 : -1;
-    mqV += (dy / Math.max(dt, 0.001) - mqV) * 0.12;
-    const w = mqW;
-    mqX -= (42 + Math.min(900, Math.abs(mqV) * 0.5)) * dt * mqDir;
-    mqX = ((mqX % w) - w) % w;
-    mqTrack.style.transform = `translate3d(${mqX.toFixed(1)}px,0,0)`;
-    const skew = clamp(-mqV * 0.004, -7, 7).toFixed(2);
-    if (skew !== mqSkew) { mqSkew = skew; mqTrack.style.setProperty("--skew", skew + "deg"); }
-    mqRaf = requestAnimationFrame(mqFrame);
-  }
+    track.appendChild(copy);
+    const items = [...ul.children, ...copy.children], n = ul.children.length;
+    const way = mq.dataset.dir === "right" ? -1 : 1;
+    const grow = parseFloat(getComputedStyle(mq).getPropertyValue("--mq-s")) || 1.3;
+
+    // how far the neighbours step aside for item i: half of what it gains, measured once on a hidden copy
+    const pushes = new Map();
+    const pushFor = li => {
+      const i = items.indexOf(li) % n;
+      if (!pushes.has(i)) {
+        const w = $(".w", li), th = $(".thumb", li);
+        let p = 0;
+        if (w) {
+          const probe = w.firstElementChild.cloneNode(true);
+          probe.className = "probe";
+          w.appendChild(probe);
+          p = (probe.offsetWidth - w.offsetWidth) / 2;
+          probe.remove();
+        } else if (th) p = th.offsetWidth * (grow - 1) / 2;
+        pushes.set(i, Math.max(0, p));
+      }
+      return pushes.get(i);
+    };
+    (document.fonts?.ready || Promise.resolve()).then(() => pushes.clear());
+
+    let cur = null;
+    const set = li => {
+      if (li === cur) return;
+      cur?.classList.remove("on");
+      cur = li;
+      li?.classList.add("on");
+      track.style.setProperty("--push", (li ? pushFor(li) : 0).toFixed(1) + "px");
+    };
+    // the item under a resting mouse changes as the line drifts, so the hit test runs every frame while it is there;
+    // in the gap between an item and its pushed neighbour the current item holds, so nothing flickers
+    let px = 0, py = 0, inside = false, tapT = 0;
+    const hit = () => {
+      const el = document.elementFromPoint(px, py);
+      if (!el || !track.contains(el)) { if (!mq.contains(el)) inside = false; set(null); return; }
+      const li = el.closest("li");
+      if (li) set(li);
+    };
+    mq.addEventListener("pointermove", e => {
+      if (e.pointerType === "touch") return;
+      px = e.clientX; py = e.clientY; inside = true;
+      hit();
+    });
+    mq.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") { inside = false; set(null); } });
+    // touch has no hover: a tap lights the item for a moment
+    mq.addEventListener("pointerdown", e => {
+      if (e.pointerType !== "touch") return;
+      const li = e.target.closest(".mq-track li");
+      if (!li) return;
+      set(li);
+      clearTimeout(tapT);
+      tapT = setTimeout(() => set(null), 1400);
+    });
+
+    let on = false, x = 0, v = 0, dir = 1, prev = 0, y = scrollY, w = 1, skew = "", raf = 0, slow = 1;
+    new ResizeObserver(([e]) => { w = e.target.offsetWidth || 1; pushes.clear(); }).observe(ul);
+    new IntersectionObserver(([e]) => {
+      on = e.isIntersecting;
+      if (on && !reduce && !raf) { prev = performance.now(); y = mqSY; raf = requestAnimationFrame(frame); }
+      if (!on) set(null);
+    }).observe(mq);
+    function frame(t) {
+      raf = 0;
+      if (!on) return;
+      const dt = Math.min(0.05, (t - prev) / 1000); prev = t;
+      if (inside) hit();
+      const dy = mqSY - y; y = mqSY;
+      if (Math.abs(dy) > 0.5) dir = dy > 0 ? 1 : -1;
+      v += (dy / Math.max(dt, 0.001) - v) * 0.12;
+      // under the pointer the line slows to a crawl, so there is time to play with it
+      slow += ((cur ? 0.12 : 1) - slow) * Math.min(1, dt * 5);
+      const ox = x;
+      x -= (42 + Math.min(900, Math.abs(v) * 0.5)) * slow * dt * dir * way;
+      x = ((x % w) - w) % w;
+      // the line just wrapped: the same item in the other copy is now under the pointer, so the lit state moves
+      // across to it without a transition (both look identical, so nothing visibly changes)
+      if (cur && Math.abs(x - ox) > w / 2) {
+        track.classList.add("snap");
+        set(items[(items.indexOf(cur) + n) % items.length]);
+        requestAnimationFrame(() => track.classList.remove("snap"));
+      }
+      track.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+      const k = clamp(-v * 0.004 * way, -7, 7).toFixed(2);
+      if (k !== skew) { skew = k; track.style.setProperty("--skew", k + "deg"); }
+      raf = requestAnimationFrame(frame);
+    }
+  });
 
   /* ---------------- footer curtain ---------------- */
   const footer = $("#footer"), mainEl = $("#main");
