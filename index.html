@@ -114,8 +114,35 @@
 /* tight tracking for the grotesque display; it has no italic, so emphasis is carried by colour */
 :is(.display, .hero h1, .interlude-quote, .big-mark, .menu ul a, .manifesto, .giant) { letter-spacing: -.035em; }
 :is(.big-mark, .interlude-quote, .menu, .display, .manifesto) em { font-style: normal; }
+/* emphasis in running text and quotes: <strong> sets the key words in bold, full ink; <em> carries a key phrase or
+   sentence in the petal accent (never italic). Both can be combined. They only change weight and colour, so nothing
+   moves, on hover or otherwise. */
+:is(.lead, .manifesto, .interlude-quote, .post p, .panel-note, .area-btn p, .vfact span, .perks li, .mc-note) strong { font-weight: 600; color: var(--ink); }
+:is(.manifesto, .interlude-quote) strong { font-weight: 500; }
+:is(.lead, .post p, .panel-note, .area-btn p, .vfact span, .perks li, .mc-note) em { font-style: normal; color: var(--petal-deep); }
+:is(.shade, .hero, .interlude) :is(.lead, .perks li, .interlude-quote) strong { color: var(--cream); }
+:is(.shade, .hero) :is(.lead, .perks li) em { color: var(--petal); }
+.ticket .panel-note strong { color: var(--lichen); }
 :is(.display, .hero h1, .wordmark, .menu ul a, .mq li, .area-name, .interlude-quote, .vfact b, .panel h3, .mcard b, .post h3, .big-mark, .manifesto, .giant, .intro-mark) { font-size-adjust: var(--fsa); }
 html { scroll-padding-top: var(--nav-h); }
+/* the page scrollbar is always there, so nothing ever slides sideways when something opens, closes or covers
+   the page: its space is kept even when the page could not scroll, and nothing in the site hides overflow on
+   <html> or <body> (site.js locks scrolling without touching overflow). Drawn in the garden's colours. */
+html {
+  overflow-y: scroll; scrollbar-gutter: stable;
+  --sb-track: var(--lichen-2);
+  --sb-thumb: color-mix(in srgb, var(--moss-deep) 62%, var(--sb-track));
+  --sb-thumb-hot: var(--moss-deep);
+}
+@supports not selector(::-webkit-scrollbar) { html { scrollbar-color: var(--sb-thumb) var(--sb-track); } }
+@media (hover: hover) and (pointer: fine) {
+  html::-webkit-scrollbar { width: 12px; height: 12px; background: var(--sb-track); }
+  html::-webkit-scrollbar-track { background: var(--sb-track); }
+  html::-webkit-scrollbar-thumb { background: var(--sb-thumb); border: 3px solid var(--sb-track); border-radius: 999px; min-height: 48px; }
+  html::-webkit-scrollbar-thumb:hover { background: var(--sb-thumb-hot); }
+  html::-webkit-scrollbar-thumb:active { background: var(--petal-deep); }
+  html::-webkit-scrollbar-corner { background: var(--sb-track); }
+}
 body {
   margin: 0;
   background: var(--bark);
@@ -279,6 +306,7 @@ a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 1px
   display: grid; grid-template-rows: auto 1fr auto;
   padding-top: env(safe-area-inset-top, 0px); padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
   clip-path: circle(0px at var(--mx, 90%) var(--my, 36px));
+  overflow-y: auto; overscroll-behavior: contain;
   visibility: hidden;
   transition: clip-path 620ms var(--ease-move), visibility 0s linear 620ms;
 }
@@ -406,14 +434,14 @@ main {
   display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; border-radius: 999px;
   background: rgba(22, 23, 15, .72); color: var(--cream); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   font-family: var(--f-mono); font-size: 11px; letter-spacing: .03em; line-height: 1.2;
-  opacity: 0; transform: translateY(-4px); transition: opacity 250ms ease, transform 350ms var(--ease-out);
+  opacity: 0; transition: opacity 250ms ease;
   pointer-events: none;
 }
 .chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--petal); flex: none; }
 .arch .chip { top: auto; bottom: 14px; }
 .has-photo .chip { display: none; }
-@media (hover: hover) { figure:hover > .chip, .frame-wrap:hover .chip { opacity: 1; transform: none; } }
-.show-chips .chip { opacity: 1; transform: none; }
+@media (hover: hover) { figure:hover > .chip, .frame-wrap:hover .chip { opacity: 1; } }
+.show-chips .chip { opacity: 1; }
 
 /* ---------- 0. the opening statement ---------- */
 .about { padding-block: clamp(112px, 14vw, 200px) var(--section); }
@@ -637,13 +665,12 @@ main {
   width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: baseline;
   padding: 24px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-.area-name { font-family: var(--f-display); font-weight: 400; font-size: clamp(27px, 2.5vw, 36px); line-height: 1.08; letter-spacing: -.02em; transition: color 300ms ease, transform 500ms var(--ease-out); }
+.area-name { font-family: var(--f-display); font-weight: 400; font-size: clamp(27px, 2.5vw, 36px); line-height: 1.08; letter-spacing: -.02em; transition: color 300ms ease; }
 .area-btn .data { color: var(--moss-deep); white-space: nowrap; display: inline-flex; align-items: center; gap: 10px; }
 .area-btn .data i { display: block; width: var(--walk, 20px); height: 1px; background: currentColor; transform-origin: 0 50%; transform: scaleX(.3); transition: transform 700ms var(--ease-out); }
 .area-btn p { margin: 0; grid-column: 1 / -1; color: var(--ink-2); max-width: 44ch; font-size: 16px; }
-.area-btn[aria-pressed="true"] .area-name { color: var(--petal-deep); transform: translateX(6px); }
+.area-btn[aria-pressed="true"] .area-name { color: var(--petal-deep); }
 .area-btn[aria-pressed="true"] .data i { transform: none; }
-@media (hover: hover) and (pointer: fine) { .area-btn:hover .area-name { transform: translateX(6px); } }
 
 /* ---------- 3. interlude ---------- */
 .interlude { height: 200vh; position: relative; }
@@ -1004,9 +1031,12 @@ body.curtain footer { position: sticky; bottom: 0; }
   /* grounds: the list folds to names and walking times; the picked area opens to show its note */
   .area-btn { padding: 16px 0; row-gap: 0; }
   .area-name { font-size: 24px; }
-  .area-btn p { max-height: 0; opacity: 0; overflow: hidden; transition: max-height 520ms var(--ease-out), opacity 360ms ease, padding 520ms var(--ease-out); }
-  .area-btn[aria-pressed="true"] p { max-height: 5.5em; opacity: 1; padding-top: 6px; }
-  .area-btn[aria-pressed="true"] .area-name { transform: none; }
+  /* every open note is as tall as the longest (--note-h, set by site.js), and one closes exactly as the next opens,
+     on the same curve, so the list never changes height; until the first one opens the list keeps that space */
+  .area-btn p { height: 0; opacity: 0; overflow: hidden; transition: height 520ms var(--ease-out), opacity 360ms ease, padding 520ms var(--ease-out); }
+  .area-btn[aria-pressed="true"] p { height: var(--note-h, 4.8em); opacity: 1; padding-top: 6px; }
+  .areas { transition: padding-bottom 520ms var(--ease-out); }
+  .areas:not(:has(.area-btn[aria-pressed="true"])) { padding-bottom: calc(var(--note-h, 4.8em) + 6px); }
   .map-key { font-size: 13px; margin-top: 12px; }
   /* flower line: both labels on one line */
   .mq-head .data { font-size: 11px; white-space: nowrap; }
@@ -1020,8 +1050,10 @@ body.curtain footer { position: sticky; bottom: 0; }
   .vfact span { font-size: 14px; line-height: 1.4; }
   /* opening hours and tickets share one spot, with a switch above them */
   .visit .vp-tabs { display: grid; }
-  .visit-panels[data-show="hours"] .ticket, .visit-panels[data-show="tickets"] .panel:not(.ticket) { display: none; }
-  .visit-panels > .panel { animation: tabIn 480ms var(--ease-out) both; }
+  /* both sides sit in the same cell, so the spot is always as tall as the taller one and switching moves nothing below */
+  .visit-panels > .panel { grid-area: 1 / 1; align-self: start; }
+  .visit-panels[data-show="hours"] .ticket, .visit-panels[data-show="tickets"] .panel:not(.ticket) { visibility: hidden; pointer-events: none; }
+  .visit-panels[data-show="hours"] > .panel:not(.ticket), .visit-panels[data-show="tickets"] > .ticket { animation: tabIn 480ms var(--ease-out) both; }
   .panel { padding: 24px 22px; gap: 18px; border-radius: 16px; }
   .tear { margin-inline: -22px; }
   .panel-head { gap: 10px; }
@@ -1102,7 +1134,7 @@ body.curtain footer { position: sticky; bottom: 0; }
   .mq ul[aria-hidden] { display: none; }
   .mq li, .mq .thumb { transition: none; }
   .js .map:not(.in) .route { opacity: 1; }
-  .visit-panels > .panel { animation: none; }
+  .visit-panels > .panel { animation: none !important; }
   .vp-ind, .area-btn p { transition: none; }
 }
 </style>
@@ -1177,7 +1209,7 @@ body.curtain footer { position: sticky; bottom: 0; }
   <div></div>
   <div class="hero-bottom wrap" id="heroBottom">
     <div class="hero-act">
-      <p class="lead" data-words style="--d:500ms">Bare wood in winter, moss and wildflowers by spring. Walk forty acres of woodland and meadow that change with every month of the year.</p>
+      <p class="lead" data-words style="--d:500ms">Bare wood in winter, <em>moss and wildflowers by spring.</em> Walk <strong>forty acres</strong> of woodland and meadow that change with every month of the year.</p>
       <div class="ctas" data-reveal style="--d:900ms">
         <a class="btn btn-solid" href="#visit" data-tab="hours">Plan your visit
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 8h11M9 3.5 13.5 8 9 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1197,7 +1229,7 @@ body.curtain footer { position: sticky; bottom: 0; }
 <!-- ======== opening statement ======== -->
 <section class="about wrap" aria-label="About the garden">
   <div class="inner">
-    <p class="manifesto" data-fill>Hollowmere is forty acres <span class="inlay" aria-hidden="true"><img src="assets/pills/meadow.webp" alt="" loading="lazy"></span> of woodland and meadow on the edge of Ashcombe. Nothing is planted for <em>one big week.</em> Something flowers <span class="inlay" aria-hidden="true"><img src="assets/pills/bluebells.webp" alt="" loading="lazy"></span> on every day of the year, and the gates are open on all of them.</p>
+    <p class="manifesto" data-fill>Hollowmere is <strong>forty acres</strong> <span class="inlay" aria-hidden="true"><img src="assets/pills/meadow.webp" alt="" loading="lazy"></span> of woodland and meadow on the edge of Ashcombe. Nothing is planted for <em>one big week.</em> <strong>Something flowers</strong> <span class="inlay" aria-hidden="true"><img src="assets/pills/bluebells.webp" alt="" loading="lazy"></span> <strong>on every day of the year,</strong> and the gates are open on all of them.</p>
     <div class="about-foot" data-reveal>
       <span class="data" data-scramble>THE HOLLOWMERE GARDEN TRUST · SINCE 1911</span>
       <a class="btn btn-line" href="#grounds">Walk the grounds
@@ -1237,7 +1269,7 @@ body.curtain footer { position: sticky; bottom: 0; }
   <div class="inner">
     <div class="sec-head">
       <h2 class="display" id="seasonsTitle" data-lines>Twelve months, <em>twelve gardens.</em></h2>
-      <p class="lead" data-words>Nothing here is planted for one big week. Step through the year to see what you would walk past.</p>
+      <p class="lead" data-words>Nothing here is planted for <strong>one big week.</strong> <em>Step through the year</em> to see what you would walk past.</p>
     </div>
     <div class="mc" id="mc" data-watch>
       <div class="mc-stage" id="mcStage" tabindex="0" role="region" aria-roledescription="carousel" aria-label="The garden month by month. Use the left and right arrow keys to move between months.">
@@ -1271,7 +1303,7 @@ body.curtain footer { position: sticky; bottom: 0; }
   <div class="inner">
     <div class="sec-head">
       <h2 class="display" id="groundsTitle" data-lines>Forty acres, <em>six ways in.</em></h2>
-      <p class="lead" data-words>Every path loops back to the gate. The longest walk takes about an hour if you stop to look, and most people stop.</p>
+      <p class="lead" data-words><strong>Every path loops back to the gate.</strong> The longest walk takes about an hour if you stop to look, <em>and most people stop.</em></p>
     </div>
     <div class="grounds-body">
       <div class="map-wrap">
@@ -1349,12 +1381,12 @@ body.curtain footer { position: sticky; bottom: 0; }
         <div class="map-key" aria-hidden="true"><span><i></i>Paths from the gate</span><span><i class="on"></i>The route you picked</span></div>
       </div>
       <ul class="areas" id="areas" data-stagger>
-        <li><button class="area-btn" type="button" data-area="0" aria-pressed="false" style="--walk:14px"><span class="area-name">Moss Hollow</span><span class="data"><i></i>4 MIN</span><p>A sunken path under old oaks, with fifty kinds of moss on stone and bark.</p></button></li>
-        <li><button class="area-btn" type="button" data-area="1" aria-pressed="false" style="--walk:30px"><span class="area-name">Long Meadow</span><span class="data"><i></i>9 MIN</span><p>Grasses and wildflowers mown once a year, with a bench at the top for the view.</p></button></li>
-        <li><button class="area-btn" type="button" data-area="2" aria-pressed="false" style="--walk:40px"><span class="area-name">Fern Gully</span><span class="data"><i></i>12 MIN</span><p>A cool stream valley where tree ferns stay green through winter.</p></button></li>
-        <li><button class="area-btn" type="button" data-area="3" aria-pressed="false" style="--walk:50px"><span class="area-name">The Walled Garden</span><span class="data"><i></i>15 MIN</span><p>Brick walls hold the warmth for roses, figs and early hellebores.</p></button></li>
-        <li><button class="area-btn" type="button" data-area="4" aria-pressed="false" style="--walk:60px"><span class="area-name">Lily Ponds</span><span class="data"><i></i>18 MIN</span><p>Three still ponds, dragonflies in summer and herons all year.</p></button></li>
-        <li><button class="area-btn" type="button" data-area="5" aria-pressed="false" style="--walk:74px"><span class="area-name">The Glasshouse</span><span class="data"><i></i>22 MIN</span><p>A Victorian palm house that stays at 18°C, even in January.</p></button></li>
+        <li><button class="area-btn" type="button" data-area="0" aria-pressed="false" style="--walk:14px"><span class="area-name">Moss Hollow</span><span class="data"><i></i>4 MIN</span><p>A sunken path under old oaks, with <strong>fifty kinds of moss</strong> on stone and bark.</p></button></li>
+        <li><button class="area-btn" type="button" data-area="1" aria-pressed="false" style="--walk:30px"><span class="area-name">Long Meadow</span><span class="data"><i></i>9 MIN</span><p>Grasses and wildflowers <strong>mown once a year,</strong> with a bench at the top for the view.</p></button></li>
+        <li><button class="area-btn" type="button" data-area="2" aria-pressed="false" style="--walk:40px"><span class="area-name">Fern Gully</span><span class="data"><i></i>12 MIN</span><p>A cool stream valley where tree ferns <strong>stay green through winter.</strong></p></button></li>
+        <li><button class="area-btn" type="button" data-area="3" aria-pressed="false" style="--walk:50px"><span class="area-name">The Walled Garden</span><span class="data"><i></i>15 MIN</span><p>Brick walls <strong>hold the warmth</strong> for roses, figs and early hellebores.</p></button></li>
+        <li><button class="area-btn" type="button" data-area="4" aria-pressed="false" style="--walk:60px"><span class="area-name">Lily Ponds</span><span class="data"><i></i>18 MIN</span><p>Three still ponds, dragonflies in summer and <strong>herons all year.</strong></p></button></li>
+        <li><button class="area-btn" type="button" data-area="5" aria-pressed="false" style="--walk:74px"><span class="area-name">The Glasshouse</span><span class="data"><i></i>22 MIN</span><p>A Victorian palm house that stays at <strong>18°C, even in January.</strong></p></button></li>
       </ul>
     </div>
   </div>
@@ -1367,7 +1399,7 @@ body.curtain footer { position: sticky; bottom: 0; }
       <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/north-wall-800.avif 800w, assets/photos/north-wall-1280.avif 1280w, assets/photos/north-wall-1800.avif 1800w, assets/photos/north-wall-2400.avif 2400w" sizes="100vw"><img src="assets/photos/north-wall-1800.webp" srcset="assets/photos/north-wall-800.webp 800w, assets/photos/north-wall-1280.webp 1280w, assets/photos/north-wall-1800.webp 1800w, assets/photos/north-wall-2400.webp 2400w" sizes="100vw" data-photo="north-wall" decoding="async" alt="Moss and lichen on the north wall" loading="lazy"></picture></div>
     </figure>
     <div class="inter-copy">
-      <p class="interlude-quote" data-fill="scrub">Ninety kinds of moss grow on <em>one wall.</em></p>
+      <p class="interlude-quote" data-fill="scrub"><strong>Ninety kinds</strong> of moss grow on <em>one wall.</em></p>
       <span class="data" data-scramble>WE HAVE NOT CLEANED IT SINCE 1911</span>
     </div>
   </div>
@@ -1399,14 +1431,14 @@ body.curtain footer { position: sticky; bottom: 0; }
   <div class="inner">
     <div class="sec-head">
       <h2 class="display" id="visitTitle" data-lines>Open <em>every day</em> of the year.</h2>
-      <p class="lead" data-words>Christmas Day included. Book ahead on weekends in April and May, when the bluebells bring everyone.</p>
+      <p class="lead" data-words><strong>Christmas Day included.</strong> <em>Book ahead on weekends in April and May,</em> when the bluebells bring everyone.</p>
     </div>
 
     <div class="visit-stage" id="visitStage">
-      <div class="vfact"><b data-count>09:00</b><span>Gates open every morning, all year round</span></div>
-      <div class="vfact"><b data-count>£14</b><span>An adult ticket. Under-fives and members walk in free</span></div>
+      <div class="vfact"><b data-count>09:00</b><span>Gates open every morning, <strong>all year round</strong></span></div>
+      <div class="vfact"><b data-count>£14</b><span>An adult ticket. Under-fives and members <strong>walk in free</strong></span></div>
       <div class="vfact"><b data-count>20 min</b><span>By bus from Ashcombe station, stop outside the gate</span></div>
-      <div class="vfact"><b data-count>120</b><span>Parking spaces, free for ticket holders</span></div>
+      <div class="vfact"><b data-count>120</b><span>Parking spaces, <strong>free for ticket holders</strong></span></div>
       <div class="gate-wrap arch-line" data-watch>
         <figure class="frame arch r-4x5 rise" style="--d:150ms">
           <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/visit-gate-480.avif 480w, assets/photos/visit-gate-720.avif 720w, assets/photos/visit-gate-1080.avif 1080w" sizes="(max-width: 600px) 320px, 430px"><img src="assets/photos/visit-gate-720.webp" srcset="assets/photos/visit-gate-480.webp 480w, assets/photos/visit-gate-720.webp 720w, assets/photos/visit-gate-1080.webp 1080w" sizes="(max-width: 600px) 320px, 430px" data-photo="visit-gate" decoding="async" alt="The iron east gate, half open, with the path behind it" loading="lazy"></picture></div>
@@ -1436,7 +1468,7 @@ body.curtain footer { position: sticky; bottom: 0; }
           <dt>Last entry</dt><dd>1 hr before closing</dd>
           <dt>Members' early hour</dt><dd>Sat 07:30</dd>
         </dl>
-        <p class="panel-note">Times are UK time. Dogs on short leads are welcome everywhere except the Glasshouse.</p>
+        <p class="panel-note">Times are UK time. <strong>Dogs on short leads are welcome</strong> everywhere except the Glasshouse.</p>
       </article>
 
       <article class="panel ticket" id="panelTix" data-watch aria-labelledby="ticketTitle">
@@ -1446,7 +1478,7 @@ body.curtain footer { position: sticky; bottom: 0; }
           <li data-price="6"><span class="who">Child<small>5 to 16</small></span><span class="each">£6.00</span><span class="step"><button type="button" data-d="-1" aria-label="One fewer child">−</button><output id="q-child" aria-live="polite">1</output><button type="button" data-d="1" aria-label="One more child">+</button></span></li>
           <li data-price="0"><span class="who">Under 5</span><span class="each">Free</span><span class="step"><button type="button" data-d="-1" aria-label="One fewer under-five">−</button><output id="q-under5" aria-live="polite">0</output><button type="button" data-d="1" aria-label="One more under-five">+</button></span></li>
         </ul>
-        <p class="panel-note">Members walk in free. Twenty minutes by bus from Ashcombe station, and parking is free with a ticket.</p>
+        <p class="panel-note"><strong>Members walk in free.</strong> Twenty minutes by bus from Ashcombe station, and parking is free with a ticket.</p>
         <div class="tear" aria-hidden="true"></div>
         <div class="ticket-foot">
           <div class="total"><span class="data">TOTAL FOR <span id="tixCount">3</span> PEOPLE</span><b id="tixTotal">£34.00</b></div>
@@ -1466,7 +1498,7 @@ body.curtain footer { position: sticky; bottom: 0; }
   <div class="inner">
     <div class="member-copy">
       <h2 class="display" id="memberTitle" data-lines>A year of <em>early mornings.</em></h2>
-      <p class="lead" data-words>Members walk in before the gates open, when the mist is still on the meadow and the only footprints are the deer's.</p>
+      <p class="lead" data-words>Members walk in <strong>before the gates open,</strong> <em>when the mist is still on the meadow and the only footprints are the deer's.</em></p>
       <div class="mcard-wrap" data-reveal>
         <div class="mcard" id="mcard" role="img" aria-label="Family membership card: £68 a year for two adults and up to three children">
           <div class="mcard-top"><span>Hollowmere</span>
@@ -1478,10 +1510,10 @@ body.curtain footer { position: sticky; bottom: 0; }
         </div>
       </div>
       <ul class="perks" data-stagger>
-        <li><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="m2 7.5 3 3 7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Unlimited visits, every day of the year</li>
-        <li><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="m2 7.5 3 3 7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Early entry from 07:30 on Saturdays</li>
-        <li><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="m2 7.5 3 3 7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Four guest passes to give away</li>
-        <li><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="m2 7.5 3 3 7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>10% off in the café and plant shop</li>
+        <li><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="m2 7.5 3 3 7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Unlimited visits,</strong> every day of the year</span></li>
+        <li><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="m2 7.5 3 3 7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Early entry</strong> from 07:30 on Saturdays</span></li>
+        <li><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="m2 7.5 3 3 7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Four guest passes</strong> to give away</span></li>
+        <li><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="m2 7.5 3 3 7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>10% off</strong> in the café and plant shop</span></li>
       </ul>
       <div class="ctas" data-reveal><a class="btn btn-solid" href="#membership">Become a member</a><a class="btn btn-line" href="#membership">Give it as a gift</a></div>
     </div>
@@ -1534,7 +1566,7 @@ body.curtain footer { position: sticky; bottom: 0; }
         </figure>
         <span class="data" data-scramble>14 NOV 2026 · 6 MIN READ</span>
         <h3 data-lines><span class="u">Why we never scrub the moss off the north wall</span></h3>
-        <p data-words>It holds water, feeds the wrens and keeps the brick cool in August. A short history of doing nothing on purpose.</p>
+        <p data-words>It holds water, feeds the wrens and keeps the brick cool in August. <em>A short history of doing nothing on purpose.</em></p>
       </a>
       <ul class="side-posts" data-stagger>
         <li>
@@ -1542,7 +1574,7 @@ body.curtain footer { position: sticky; bottom: 0; }
             <div>
               <span class="data">28 OCT 2026 · 4 MIN READ</span>
               <h3><span class="u">Planting 4,000 snowdrops in one weekend</span></h3>
-              <p>Forty volunteers, two trowels each and a lot of soup.</p>
+              <p><strong>Forty volunteers,</strong> two trowels each and a lot of soup.</p>
             </div>
             <figure class="frame r-1x1">
               <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/journal-snowdrops-240.avif 240w, assets/photos/journal-snowdrops-480.avif 480w" sizes="(max-width: 600px) 110px, 230px"><img src="assets/photos/journal-snowdrops-480.webp" srcset="assets/photos/journal-snowdrops-240.webp 240w, assets/photos/journal-snowdrops-480.webp 480w" sizes="(max-width: 600px) 110px, 230px" data-photo="journal-snowdrops" decoding="async" alt="Snowdrop bulbs in a crate" loading="lazy"></picture></div>
@@ -1554,7 +1586,7 @@ body.curtain footer { position: sticky; bottom: 0; }
             <div>
               <span class="data">09 OCT 2026 · 3 MIN READ</span>
               <h3><span class="u">The pond lilies are resting, and so are we</span></h3>
-              <p>What happens under the ice between November and March.</p>
+              <p>What happens <strong>under the ice</strong> between November and March.</p>
             </div>
             <figure class="frame r-1x1">
               <div class="frame-in"><picture><source type="image/avif" srcset="assets/photos/journal-ice-lilies-240.avif 240w, assets/photos/journal-ice-lilies-480.avif 480w" sizes="(max-width: 600px) 110px, 230px"><img src="assets/photos/journal-ice-lilies-480.webp" srcset="assets/photos/journal-ice-lilies-240.webp 240w, assets/photos/journal-ice-lilies-480.webp 480w" sizes="(max-width: 600px) 110px, 230px" data-photo="journal-ice-lilies" decoding="async" alt="Lily pads under a skin of ice" loading="lazy"></picture></div>
