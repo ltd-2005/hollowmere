@@ -8,7 +8,7 @@ Promo site for a woodland garden that is open all year. It is one page with no b
 ## What's on the page
 
 - **Intro:** a dark curtain with the wordmark lifts away, on a curve, once the hero pictures have loaded (shorter on repeat visits in the same session).
-- **Hero:** the background is a bare branch. When the cursor moves near it, moss creeps along the bark and wildflowers open around the cursor, then fade back to bare wood behind it. Light mode uses the day pictures and dark mode uses the night ones. The headline stands up letter by letter. Then "in bloom" comes alive: its sunlit-moss letters rise, swell and lean toward the cursor, warming to petal pink as it nears, and small flowers open on the letters where the cursor passes and close again behind it. The dot of the i and the full stop are buds that open too, and a quick pass over open flowers shakes a few petals loose. With no mouse, or an idle one, an invisible hand sweeps along the words now and then. With reduced motion the flowers sit open and nothing moves. As you scroll, a pale reading sheet with rounded corners slides over the hero while it sinks and darkens.
+- **Hero:** the picture fills the whole screen, and the next section only shows once you scroll. The background is a bare branch. When the cursor moves near it, moss creeps along the bark and wildflowers open around the cursor, then fade back to bare wood behind it. Light mode uses the day pictures and dark mode uses the night ones. The headline stands up letter by letter. Then "in bloom" comes alive: its sunlit-moss letters rise, swell and lean toward the cursor, warming to petal pink as it nears, and small flowers open on the letters where the cursor passes and close again behind it. The dot of the i and the full stop are buds that open too, and a quick pass over open flowers shakes a few petals loose. With no mouse, or an idle one, an invisible hand sweeps along the words now and then. With reduced motion the flowers sit open and nothing moves. As you scroll, a pale reading sheet with rounded corners slides over the hero while it sinks and darkens.
 - **Opening statement:** a large paragraph whose words light up as you scroll, with small photo pills set into the line.
 - **Seasons:** twelve arched month cards in a looping line. The month in the middle stands forward at full size and the rest step back either side, drifting in from one edge and out at the other. Arrow buttons, a strip of month names, the arrow keys, dragging, swiping or a sideways trackpad swipe move the line, and clicking a card brings it to the middle. Under a mouse the whole line leans with the pointer and the card being pointed at turns toward it with a gloss across the photo. The month's name, place and a short note sit under the line; each new month slides and fades in, then a highlight runs through its name letter by letter. With reduced motion the line jumps straight to the month and nothing tilts.
 - **The grounds:** a drawn map of the six areas that sketches itself in. Picking an area in the list lights it up and walks a dot along the path from the gate.
@@ -24,6 +24,12 @@ Promo site for a woodland garden that is open all year. It is one page with no b
 - **Reduced motion:** every reveal becomes a plain fade or shows at once, and nothing moves on scroll.
 
 All names, prices and copy are placeholders.
+
+## Type and copy rules
+
+- Two typefaces only: Bricolage Grotesque for headings and big figures, Source Serif 4 for everything else.
+- No em-dashes or en-dashes. Write ranges with "to" (09:00 to 16:30).
+- No eyebrow text: no small label line above a heading, a marquee or a story title.
 
 ## Photos
 
