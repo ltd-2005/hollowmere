@@ -435,23 +435,6 @@
     rsT = setTimeout(() => { if (innerWidth !== lastW) { lastW = innerWidth; splitAll(); managed.forEach(setSizes); } layoutAll(); }, 160);
   });
 
-  /* ---------------- scrambled data labels ---------------- */
-  const GLYPHS = "ABCDEFGHKLMNOPRSTUVWXYZ0123456789";
-  function scramble(el) {
-    if (reduce || el.dataset.done) return;
-    el.dataset.done = "1";
-    const final = el.textContent, n = final.length, frames = 26;
-    el.setAttribute("aria-label", final);
-    let f = 0;
-    const tick = () => {
-      f++;
-      const solved = Math.floor((f / frames) * n);
-      el.textContent = [...final].map((c, i) => (i < solved || /[\s·:,.]/.test(c) ? c : GLYPHS[(Math.random() * GLYPHS.length) | 0])).join("");
-      if (f < frames) requestAnimationFrame(tick); else { el.textContent = final; el.removeAttribute("aria-label"); }
-    };
-    requestAnimationFrame(tick);
-  }
-
   /* ---------------- count up the visit figures ---------------- */
   function countUp(el) {
     if (reduce || el.dataset.done) return;
@@ -481,11 +464,10 @@
   }, { rootMargin: "0px 0px -12% 0px", threshold: 0 });
   const when = (el, fn) => { if (!onIn.has(el)) onIn.set(el, []); onIn.get(el).push(fn); };
   $$("[data-stagger]").forEach(list => [...list.children].forEach((c, i) => { c.style.transitionDelay = Math.min(i * 70, 640) + "ms"; }));
-  $$("[data-lines], [data-words], [data-reveal], [data-stagger], [data-watch], [data-scramble], .map, #visitStage").forEach(el => {
+  $$("[data-lines], [data-words], [data-reveal], [data-stagger], [data-watch], .map, #visitStage").forEach(el => {
     if (hero.contains(el)) return; // the hero plays in when the curtain lifts
     io.observe(el);
   });
-  $$("[data-scramble]").forEach(el => when(el, () => scramble(el)));
   const visitStage = $("#visitStage");
   when(visitStage, () => $$("[data-count]", visitStage).forEach(countUp));
 
@@ -497,32 +479,31 @@
      toward the pointer and a gloss runs over it; the whole line leans a little with the pointer too. */
   // [month, what, where, the photo it shows, stand-in, stand-in tint, full name, what you would walk past]
   const MONTHS = [
-    ["JAN", "Witch hazel and hellebores", "East gate", "witch hazel in frost by the east gate", "p-bare.jpg", "saturate(.45) brightness(1.06) hue-rotate(-6deg)", "January", "The witch hazel's ribbon flowers smell of oranges in the cold, and hellebores nod under the yew hedge beside them."],
-    ["FEB", "Snowdrops and winter aconite", "Moss Hollow", "snowdrops under the oaks in Moss Hollow", "p-twig.jpg", "saturate(.5) brightness(1.08)", "February", "Snowdrops cover the ground under the old oaks, with aconite in yellow drifts between the roots."],
-    ["MAR", "Daffodils and wood anemone", "Long Meadow", "daffodils along the top of Long Meadow", "p-flowers.jpg", "saturate(.95) brightness(1.02)", "March", "Daffodils run the length of the meadow's top edge, and wood anemones open wherever the sun gets in."],
-    ["APR", "Bluebells and cherry blossom", "Beech wood", "bluebells under the beeches", "p-end.jpg", "hue-rotate(8deg) saturate(.95)", "April", "For three weeks the floor of the beech wood is blue, and the cherry by the bridge drops its petals on the path."],
-    ["MAY", "Wisteria and alliums", "Walled Garden", "wisteria on the Walled Garden's south wall", "p-fork.jpg", "none", "May", "Wisteria hangs the length of the south wall, and alliums stand up through the borders like drumsticks."],
-    ["JUN", "Old roses and foxgloves", "Walled Garden", "foxgloves at the edge of the wood", "s-macro.jpg", "saturate(1.05)", "June", "Old roses climb the brick, foxgloves seed themselves along the wood's edge, and it stays light until ten."],
-    ["JUL", "Lavender and meadow grasses", "Long Meadow", "lavender walk at midday", "s-left.jpg", "saturate(1.1) brightness(1.04) sepia(.1)", "July", "The lavender walk hums with bees at midday, and the meadow grasses stand waist high and turn gold."],
-    ["AUG", "Hydrangeas and water lilies", "Lily Ponds", "water lilies open on the middle pond", "p-end.jpg", "hue-rotate(-10deg) saturate(1.05) brightness(.98)", "August", "Water lilies open on the middle pond every morning, and hydrangeas keep the shady banks blue."],
-    ["SEP", "Asters and sedum", "Walled Garden", "asters with bees, Walled Garden borders", "p-flowers.jpg", "sepia(.25) saturate(1.1)", "September", "Asters and sedum take over the borders, and the bees work them on every warm afternoon."],
-    ["OCT", "Maple colour and cyclamen", "Fern Gully", "red maples over Fern Gully", "p-fork.jpg", "sepia(.5) hue-rotate(-22deg) saturate(1.35)", "October", "The maples over the gully turn scarlet, and pink cyclamen come up under them through the fallen leaves."],
-    ["NOV", "Mosses and holly berries", "North wall", "moss on the north wall after rain", "p-night.jpg", "brightness(1.12) saturate(.9)", "November", "After rain the north wall turns bright green with moss, and the holly in the hedge is heavy with berries."],
-    ["DEC", "Frosted seedheads and winter box", "Long Meadow", "frosted seedheads at sunrise", "p-bare.jpg", "saturate(.25) brightness(1.12) hue-rotate(12deg)", "December", "Frost picks out every seedhead left standing in the meadow, and winter box scents the path to the gate."],
+    ["Jan", "Witch hazel and hellebores", "East gate", "witch hazel in frost by the east gate", "p-bare.jpg", "saturate(.45) brightness(1.06) hue-rotate(-6deg)", "January", "The witch hazel's ribbon flowers smell of oranges in the cold, and hellebores nod under the yew hedge beside them."],
+    ["Feb", "Snowdrops and winter aconite", "Moss Hollow", "snowdrops under the oaks in Moss Hollow", "p-twig.jpg", "saturate(.5) brightness(1.08)", "February", "Snowdrops cover the ground under the old oaks, with aconite in yellow drifts between the roots."],
+    ["Mar", "Daffodils and wood anemone", "Long Meadow", "daffodils along the top of Long Meadow", "p-flowers.jpg", "saturate(.95) brightness(1.02)", "March", "Daffodils run the length of the meadow's top edge, and wood anemones open wherever the sun gets in."],
+    ["Apr", "Bluebells and cherry blossom", "Beech wood", "bluebells under the beeches", "p-end.jpg", "hue-rotate(8deg) saturate(.95)", "April", "For three weeks the floor of the beech wood is blue, and the cherry by the bridge drops its petals on the path."],
+    ["May", "Wisteria and alliums", "Walled Garden", "wisteria on the Walled Garden's south wall", "p-fork.jpg", "none", "May", "Wisteria hangs the length of the south wall, and alliums stand up through the borders like drumsticks."],
+    ["Jun", "Old roses and foxgloves", "Walled Garden", "foxgloves at the edge of the wood", "s-macro.jpg", "saturate(1.05)", "June", "Old roses climb the brick, foxgloves seed themselves along the wood's edge, and it stays light until ten."],
+    ["Jul", "Lavender and meadow grasses", "Long Meadow", "lavender walk at midday", "s-left.jpg", "saturate(1.1) brightness(1.04) sepia(.1)", "July", "The lavender walk hums with bees at midday, and the meadow grasses stand waist high and turn gold."],
+    ["Aug", "Hydrangeas and water lilies", "Lily Ponds", "water lilies open on the middle pond", "p-end.jpg", "hue-rotate(-10deg) saturate(1.05) brightness(.98)", "August", "Water lilies open on the middle pond every morning, and hydrangeas keep the shady banks blue."],
+    ["Sep", "Asters and sedum", "Walled Garden", "asters with bees, Walled Garden borders", "p-flowers.jpg", "sepia(.25) saturate(1.1)", "September", "Asters and sedum take over the borders, and the bees work them on every warm afternoon."],
+    ["Oct", "Maple colour and cyclamen", "Fern Gully", "red maples over Fern Gully", "p-fork.jpg", "sepia(.5) hue-rotate(-22deg) saturate(1.35)", "October", "The maples over the gully turn scarlet, and pink cyclamen come up under them through the fallen leaves."],
+    ["Nov", "Mosses and holly berries", "North wall", "moss on the north wall after rain", "p-night.jpg", "brightness(1.12) saturate(.9)", "November", "After rain the north wall turns bright green with moss, and the holly in the hedge is heavy with berries."],
+    ["Dec", "Frosted seedheads and winter box", "Long Meadow", "frosted seedheads at sunrise", "p-bare.jpg", "saturate(.25) brightness(1.12) hue-rotate(12deg)", "December", "Frost picks out every seedhead left standing in the meadow, and winter box scents the path to the gate."],
   ].map((m, i) => [...m, `month-${String(i + 1).padStart(2, "0")}`]);
   const N = MONTHS.length;
   const mcEl = $("#mc"), stage = $("#mcStage"), track = $("#mcTrack"), detail = $("#mcDetail"), indexEl = $("#mcIndex");
   const now = new Date().getMonth();
   const wrapN = k => ((k % N) + N) % N;
-  const pad2 = k => String(k + 1).padStart(2, "0");
 
   const cards = MONTHS.map(([m, what, where, need, stand, tone, full], i) => {
     const li = document.createElement("li");
     li.className = "mc-card";
     li.setAttribute("role", "group");
     li.setAttribute("aria-roledescription", "slide");
-    li.setAttribute("aria-label", `${full}, ${i + 1} of ${N}`);
-    li.innerHTML = `<span class="mc-ring" aria-hidden="true"></span><div class="mc-tilt"><div class="mc-face"><span class="mc-glare" aria-hidden="true"></span></div><p class="mc-tag" aria-hidden="true"><b>${full}</b><span>${pad2(i)}</span></p></div>`;
+    li.setAttribute("aria-label", `${full}${i === now ? ", this month" : ""}, ${i + 1} of ${N}`);
+    li.innerHTML = `<span class="mc-ring" aria-hidden="true"></span><div class="mc-tilt"><div class="mc-face"><span class="mc-glare" aria-hidden="true"></span></div><p class="mc-tag" aria-hidden="true"><b>${full}</b>${i === now ? "<span>this month</span>" : ""}</p></div>`;
     track.appendChild(li);
     // hover state, eased every frame: tilt (rx, ry), lift, gloss strength and where the pointer sits on the card
     return { li, tilt: $(".mc-tilt", li), face: $(".mc-face", li), loaded: false,
@@ -640,37 +621,34 @@
   }
 
   // the details under the line: slide and fade in, then a highlight runs through the name letter by letter
-  const mcNum = $("#mcNum"), mcMonth = $("#mcMonth"), mcNow = $("#mcNow"), mcWhat = $("#mcWhat"), mcWhere = $("#mcWhere"), mcLine = $("#mcLine");
+  const mcWhat = $("#mcWhat"), mcWhere = $("#mcWhere"), mcLine = $("#mcLine");
   function fillDetail(d, i) {
-    const [m, what, where, , , , full, line] = MONTHS[i];
-    d.num.textContent = `${pad2(i)} / ${N}`;
-    d.month.textContent = full.toUpperCase();
-    d.now.hidden = i !== now;
+    const [, what, where, , , , , line] = MONTHS[i];
     d.what.innerHTML = [...what].map((ch, c) => ch === " " ? " " : `<span class="lt" aria-hidden="true" style="--c:${c}">${ch}</span>`).join("");
     d.where.textContent = where;
     d.line.textContent = line;
   }
-  const liveDetail = { kicker: $(".mc-kicker", detail), num: mcNum, month: mcMonth, now: mcNow, what: mcWhat, note: $("#mcNote"), where: mcWhere, line: mcLine };
+  const liveDetail = { what: mcWhat, note: $("#mcNote"), where: mcWhere, line: mcLine };
   // the name and note under the line keep the height of the longest month, so changing month never moves
   // anything below them (re-measured whenever the layout changes)
   function reserveDetail() {
-    const parts = ["kicker", "what", "note"];
+    const parts = ["what", "note"];
     parts.forEach(k => { liveDetail[k].style.minHeight = ""; });
     const host = getComputedStyle(detail).display === "contents" ? detail.parentElement : detail;
     const hs = getComputedStyle(host);
     const avail = host.clientWidth - parseFloat(hs.paddingLeft) - parseFloat(hs.paddingRight);
-    const phone = host !== detail; // on phones the kicker sits between the arrows, in the middle column
-    const kickerW = phone ? parseFloat(hs.gridTemplateColumns.split(" ")[1]) || avail : avail;
+    const phone = host !== detail; // on phones the name sits between the arrows, in the middle column
+    const whatW = phone ? parseFloat(hs.gridTemplateColumns.split(" ")[1]) || avail : avail;
     const probe = {};
     parts.forEach(k => {
       const c = liveDetail[k].cloneNode(true);
       c.querySelectorAll("[id]").forEach(n => n.removeAttribute("id")); c.removeAttribute("id");
       c.setAttribute("aria-hidden", "true");
-      c.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;animation:none;min-height:0;width:${k === "kicker" ? kickerW : avail}px`;
+      c.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;animation:none;min-height:0;width:${k === "what" ? whatW : avail}px`;
       host.appendChild(c); probe[k] = c;
     });
-    Object.assign(probe, { num: probe.kicker.children[0], month: probe.kicker.children[2], now: probe.kicker.children[3], where: probe.note.children[0], line: probe.note.children[1] });
-    const tall = { kicker: 0, what: 0, note: 0 };
+    Object.assign(probe, { where: probe.note.children[0], line: probe.note.children[1] });
+    const tall = { what: 0, note: 0 };
     MONTHS.forEach((_, i) => {
       fillDetail(probe, i);
       parts.forEach(k => { tall[k] = Math.max(tall[k], probe[k].getBoundingClientRect().height); });
@@ -680,7 +658,7 @@
   function showDetail(i) {
     shown = i;
     fillDetail(liveDetail, i);
-    mcWhat.setAttribute("aria-label", MONTHS[i][1]);
+    mcWhat.setAttribute("aria-label", `${MONTHS[i][6]}: ${MONTHS[i][1]}`);
     detail.classList.remove("play");
     void detail.offsetWidth;
     detail.classList.add("play");
@@ -943,7 +921,7 @@
     $("#statusText").innerHTML = `<b>${headline}</b> · ${sub}`;
     $$("[data-live-dot]").forEach(d => d.classList.toggle("closed", !isOpen));
     $$("[data-open-word]").forEach(e => { e.textContent = isOpen ? "Open now" : "Open today"; });
-    $$("[data-open-hours]").forEach(e => { e.textContent = `09:00–${fmt(close)}`; });
+    $$("[data-open-hours]").forEach(e => { e.textContent = `09:00 to ${fmt(close)}`; });
     $$("[data-last-entry]").forEach(e => { e.textContent = `Last entry ${fmt(last)}`; });
     $$("#hoursList [data-season]").forEach(e => e.classList.toggle("cur", (e.dataset.season === "summer") === summer));
     const span = [6 * 60, 21 * 60], at = m => ((m - span[0]) / (span[1] - span[0])) * 100;
@@ -966,8 +944,7 @@
     const total = tix.reduce((s, t) => s + t.n * t.price, 0), people = tix.reduce((s, t) => s + t.n, 0);
     tix.forEach(t => { t.out.textContent = t.n; $('[data-d="-1"]', t.li).disabled = t.n === 0; $('[data-d="1"]', t.li).disabled = t.n >= 12; });
     countEl.textContent = people;
-    countEl.parentElement.firstChild.textContent = "TOTAL FOR ";
-    countEl.nextSibling.textContent = people === 1 ? " PERSON" : " PEOPLE";
+    countEl.nextSibling.textContent = people === 1 ? " person" : " people";
     bookBtn.disabled = people === 0;
     bookMsg.textContent = "";
     cancelAnimationFrame(traf);
@@ -1056,18 +1033,6 @@
 
   /* ---------------- marquees: drift on their own, speed up and lean with the scroll; the item under the pointer
      thickens around its own centre and everything either side steps away by half of what it gained ---------------- */
-  {
-    const wk = $("#mqWeek");
-    if (wk) {
-      const d = new Date(), j = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-      const day = j.getUTCDay() || 7; j.setUTCDate(j.getUTCDate() + 4 - day);
-      const n = Math.ceil(((j - Date.UTC(j.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
-      const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-      const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
-      const M = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-      wk.textContent = `WEEK ${n} · ${mon.getDate()} ${M[mon.getMonth()]} – ${sun.getDate()} ${M[sun.getMonth()]}`;
-    }
-  }
   // the loops never measure anything per frame: track widths come from a ResizeObserver and the scroll position
   // from the scroll frame loop (onFrame), so a marquee cannot force a layout pass mid-frame. The only reads are a
   // hit test while a mouse is over a line, done before the frame writes, and one width probe per item, once.
@@ -1238,6 +1203,7 @@
 
     // nav: transparent over the hero, a floating capsule after; hides while reading down, returns on the way up
     nav.classList.toggle("solid", y > vh * 0.6);
+    root.classList.toggle("on-hero", y < vh * 0.6); // the scrollbar track darkens beside the hero picture
     const goingDown = y > lastY + 2, goingUp = y < lastY - 2;
     if (!jumping && performance.now() - jumpEnded > 400 && !menu.classList.contains("open")) {
       if (goingDown && y > vh * 1.1 && !navAway) { nav.classList.add("away"); navAway = true; }
