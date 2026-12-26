@@ -786,20 +786,20 @@
 
   /* ---------------- grounds map ---------------- */
   const routes = $$(".route", mapEl), areaGs = $$(".area", mapEl), areaBtns = $$(".area-btn");
-  const walker = $("#walker");
   const pins = [...document.querySelectorAll("#mapPins .pin[data-area]")];
   $$(".draw", mapEl).forEach(p => p.style.setProperty("--len", Math.ceil(p.getTotalLength()) + 1));
   let area = -1, wraf = 0;
+  // the picked path draws itself from the gate to the area
   function walk(i) {
     cancelAnimationFrame(wraf);
-    const r = routes[i]; if (!r) return;
-    const len = r.getTotalLength(), start = performance.now(), dur = reduce ? 1 : 1200;
-    walker.classList.add("on");
+    routes.forEach(r => { r.style.strokeDasharray = r.style.strokeDashoffset = ""; });
+    const r = routes[i]; if (!r || reduce) return;
+    const len = r.getTotalLength(), start = performance.now(), dur = 1200;
+    r.style.strokeDasharray = `${len} ${len}`; r.style.strokeDashoffset = len;
     const fr = t => {
       const k = easeInOut(clamp((t - start) / dur));
-      const p = r.getPointAtLength(len * k);
-      walker.setAttribute("cx", p.x.toFixed(1)); walker.setAttribute("cy", p.y.toFixed(1));
-      if (k < 1) wraf = requestAnimationFrame(fr);
+      if (k < 1) { r.style.strokeDashoffset = (len * (1 - k)).toFixed(1); wraf = requestAnimationFrame(fr); }
+      else r.style.strokeDasharray = r.style.strokeDashoffset = "";
     };
     wraf = requestAnimationFrame(fr);
   }
@@ -894,7 +894,7 @@
       const x1 = (left ? gate.left - 22 : gate.right + 22) - sr.left;
       const d = `M${x0.toFixed(1)} ${y.toFixed(1)} H${x1.toFixed(1)}`;
       const len = Math.abs(x1 - x0) + 1, dd = 250 + i * 140;
-      return `<path d="${d}" style="--len:${len};--dd:${dd}ms"/><circle cx="${x1.toFixed(1)}" cy="${y.toFixed(1)}" r="3" style="--dd:${dd + 900}ms"/>`;
+      return `<path d="${d}" style="--len:${len};--dd:${dd}ms"/>`;
     }).join("");
   }
 
@@ -918,8 +918,7 @@
     else if (min < last) { headline = "Open now"; sub = `last entry ${fmt(last)}`; }
     else if (min < close) { headline = "Open now"; sub = `closes at ${fmt(close)}, last entry has passed`; }
     else { headline = "Closed"; sub = "opens tomorrow at 09:00"; }
-    $("#statusText").innerHTML = `<b>${headline}</b> · ${sub}`;
-    $$("[data-live-dot]").forEach(d => d.classList.toggle("closed", !isOpen));
+    $("#statusText").innerHTML = `<b>${headline},</b> ${sub}`;
     $$("[data-open-word]").forEach(e => { e.textContent = isOpen ? "Open now" : "Open today"; });
     $$("[data-open-hours]").forEach(e => { e.textContent = `09:00 to ${fmt(close)}`; });
     $$("[data-last-entry]").forEach(e => { e.textContent = `Last entry ${fmt(last)}`; });

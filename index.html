@@ -56,7 +56,8 @@
    lichen sheet slides over it for reading. Arches (the Walled Garden's doorways) frame the portrait photos,
    hand-drawn stems mark the breaks between sections, and bark-dark bands hold the moments that should feel like shade.
    Two typefaces only: Bricolage Grotesque for display, Source Serif 4 for everything else, figures included.
-   No small label lines above headings, and no long dashes in the copy or drawn next to it. */
+   No small label lines above headings, no long dashes in the copy or drawn next to it, and no dots:
+   no status lights, no middle dots or bullets. */
 :root {
   --bark: #16170f;            /* shade: hero, membership, footer */
   --bark-2: #212318;          /* raised surface inside shade */
@@ -398,11 +399,8 @@ a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 1px
 .ctas { display: flex; flex-wrap: wrap; gap: 10px; }
 .hero .btn { text-shadow: none; }
 .hero-side { display: grid; gap: 12px; justify-items: end; text-align: right; }
-.today { color: var(--cream); display: inline-flex; align-items: center; gap: 10px; }
+.today { color: var(--cream); }
 .today b { font-weight: 600; color: var(--moss); }
-.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--moss); box-shadow: 0 0 0 0 rgba(205,212,127,.6); animation: breathe 2.4s ease-out infinite; flex: none; }
-.live-dot.closed { background: var(--petal); animation: none; }
-@keyframes breathe { 70% { box-shadow: 0 0 0 8px rgba(205,212,127,0); } 100% { box-shadow: 0 0 0 0 rgba(205,212,127,0); } }
 .hint { margin: 0; color: var(--cream-2); transition: opacity .8s; }
 .hint.gone { opacity: 0; }
 
@@ -440,7 +438,6 @@ main {
   opacity: 0; transition: opacity 250ms ease;
   pointer-events: none;
 }
-.chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--petal); flex: none; }
 .arch .chip { top: auto; bottom: 14px; }
 .has-photo .chip { display: none; }
 @media (hover: hover) { figure:hover > .chip, .frame-wrap:hover .chip { opacity: 1; } }
@@ -561,7 +558,7 @@ main {
 .mc-what .lt { border-radius: 2px; }
 .mc-note { margin: 0; max-width: 48ch; color: var(--ink-2); font-size: 17px; line-height: 1.55; text-wrap: pretty; }
 .mc-note b { color: var(--ink); font-weight: 600; }
-.mc-note b::after { content: " ·"; color: var(--ink-2); font-weight: 400; }
+.mc-note b::after { content: "."; }
 /* each new month: the lines slide up and fade in, then a highlight runs through the name letter by letter */
 .mc-detail.play > * { animation: mcIn 620ms var(--ease-out) both; }
 .mc-detail.play > :nth-child(2) { animation-delay: 90ms; }
@@ -619,8 +616,6 @@ main {
 .map .area.on .shape { fill: rgba(169, 69, 95, .16); }
 .map .area.on .label { fill: var(--petal-deep); }
 .map .gate { fill: var(--ink); }
-.map .walker { fill: var(--petal-deep); stroke: var(--paper); stroke-width: 3; opacity: 0; transition: opacity 300ms ease; }
-.map .walker.on { opacity: 1; }
 .js .map:not(.in) .draw { stroke-dashoffset: var(--len); }
 .map .draw { stroke-dasharray: var(--len) var(--len); transition: stroke-dashoffset 2200ms var(--ease-move); transition-delay: var(--dd, 0ms); }
 .js .map:not(.in) .pop { opacity: 0; transform: translateY(6px); }
@@ -648,10 +643,7 @@ main {
 .map.has-photo.in .pin:nth-child(4) { transition-delay: 350ms; } .map.has-photo.in .pin:nth-child(5) { transition-delay: 450ms; }
 .map.has-photo.in .pin:nth-child(6) { transition-delay: 550ms; } .map.has-photo.in .pin:nth-child(7) { transition-delay: 650ms; }
 @media (max-width: 600px) { .pin { font-size: 11.5px; padding: 5px 8px; } }
-.map-key { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px; color: var(--ink-2); font-size: 14px; }
-.map-key span { display: inline-flex; align-items: center; gap: 8px; }
-.map-key i { box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; border: 1.6px solid var(--rule-strong); } /* round, so it never reads as a dash */
-.map-key i.on { border: 0; background: var(--petal-deep); }
+.map-key { margin: 16px 0 0; color: var(--ink-2); font-size: 14px; }
 .areas { list-style: none; margin: 0; padding: 0; }
 .areas li { position: relative; }
 .areas li::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--rule); transform-origin: 0 50%; transition: transform 1100ms var(--ease-out); transition-delay: inherit; }
@@ -751,9 +743,7 @@ main {
 .vfact span { color: var(--ink-2); font-size: 15.5px; line-height: 1.45; }
 .links-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .links-svg path { fill: none; stroke: var(--rule-strong); stroke-width: 1; stroke-dasharray: var(--len) var(--len); stroke-dashoffset: var(--len); transition: stroke-dashoffset 1600ms var(--ease-move); transition-delay: var(--dd, 0ms); }
-.links-svg circle { fill: var(--moss-deep); opacity: 0; transition: opacity 400ms ease; transition-delay: var(--dd, 0ms); }
 .visit-stage.in .links-svg path { stroke-dashoffset: 0; }
-.visit-stage.in .links-svg circle { opacity: 1; }
 
 .visit-panels { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(20px, 2.4vw, 32px); align-items: stretch; }
 .panel {
@@ -763,9 +753,7 @@ main {
 }
 .panel h3 { margin: 0; font-family: var(--f-display); font-weight: 400; font-size: clamp(30px, 2.8vw, 40px); line-height: 1.05; letter-spacing: -.025em; }
 .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 20px; }
-.status { display: inline-flex; align-items: center; gap: 10px; padding: 9px 14px 9px 12px; border-radius: 999px; border: 1px solid var(--rule); font-size: 14.5px; }
-.status .live-dot { background: var(--moss-deep); }
-.status .live-dot.closed { background: var(--petal-deep); }
+.status { display: inline-flex; align-items: center; padding: 9px 15px; border-radius: 999px; border: 1px solid var(--rule); font-size: 14.5px; }
 .status b { font-weight: 600; }
 .dayline { display: grid; gap: 10px; }
 .dayline-track { position: relative; height: 34px; border-radius: 8px; background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px calc(100% / 12)); border: 1px solid var(--rule); overflow: hidden; }
@@ -1042,7 +1030,7 @@ body.curtain footer { position: sticky; bottom: 0; }
   .panel { padding: 24px 22px; gap: 18px; border-radius: 16px; }
   .tear { margin-inline: -22px; }
   .panel-head { gap: 10px; }
-  .status { font-size: 13.5px; padding: 7px 12px 7px 10px; }
+  .status { font-size: 13.5px; padding: 7px 13px; }
   .dayline-ticks { font-size: 13px; }
   .hours dt, .hours dd { padding: 11px 0; }
   .total b { font-size: 40px; }
@@ -1109,7 +1097,6 @@ body.curtain footer { position: sticky; bottom: 0; }
   .interlude { height: auto; }
   .interlude-stick { position: relative; height: 80vh; }
   .site-nav, .site-nav .bar, .btn, .btn::before, .garden, .hint, .mcard { transition: none; }
-  .live-dot { animation: none; }
   .mc-detail.play > *, .mc-detail.play .lt { animation: none; }
   .js .mc:not(.in) :is(.mc-under, .mc-index), .js .mc :is(.mc-under, .mc-index) { transform: none; transition: opacity 400ms ease; }
   .js .mc .mc-stage { transition: opacity 400ms ease; }
@@ -1203,7 +1190,7 @@ body.curtain footer { position: sticky; bottom: 0; }
     </div>
     <div class="hero-side" data-reveal style="--d:1100ms">
       <p class="hint data" id="hint"><span id="hintText">Move along the branch</span></p>
-      <p class="today data" style="margin:0"><span class="live-dot" data-live-dot></span><span><b data-open-word>Open today</b> <span data-open-hours>09:00 to 16:30</span></span></p>
+      <p class="today data" style="margin:0"><span><b data-open-word>Open today</b> <span data-open-hours>09:00 to 16:30</span></span></p>
     </div>
   </div>
 </section>
@@ -1346,7 +1333,6 @@ body.curtain footer { position: sticky; bottom: 0; }
                 <path class="ink" d="M560 444 V412 M560 412 l-5 10 M560 412 l5 10" /><text class="mins" x="556" y="460">N</text>
               </g>
             </g>
-            <circle class="walker" id="walker" r="6" cx="70" cy="440"/>
           </svg>
           <div class="map-pins" id="mapPins" aria-hidden="true">
             <span class="pin gate-pin" style="--x:28.4%;--y:84%">The gate</span>
@@ -1358,7 +1344,7 @@ body.curtain footer { position: sticky; bottom: 0; }
             <span class="pin end" data-area="5" style="--x:97%;--y:75%">The Glasshouse</span>
           </div>
         </figure>
-        <div class="map-key" aria-hidden="true"><span><i></i>Paths from the gate</span><span><i class="on"></i>The route you picked</span></div>
+        <p class="map-key">Pick an area to trace its path from the gate.</p>
       </div>
       <ul class="areas" id="areas" data-stagger>
         <li><button class="area-btn" type="button" data-area="0" aria-pressed="false"><span class="area-name">Moss Hollow</span><span class="data">4 min</span><p>A sunken path under old oaks, with <strong>fifty kinds of moss</strong> on stone and bark.</p></button></li>
@@ -1435,7 +1421,7 @@ body.curtain footer { position: sticky; bottom: 0; }
       <article class="panel" id="panelHours" data-watch aria-labelledby="hoursTitle">
         <div class="panel-head">
           <h3 id="hoursTitle">Opening hours</h3>
-          <span class="status" id="status"><span class="live-dot" data-live-dot></span><span id="statusText"><b>Open now</b></span></span>
+          <span class="status" id="status"><span id="statusText"><b>Open now</b></span></span>
         </div>
         <div class="dayline" aria-hidden="true">
           <div class="dayline-track" id="dayTrack"><div class="dayline-open"></div><div class="dayline-now" id="dayNow"></div></div>
